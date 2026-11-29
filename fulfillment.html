@@ -777,8 +777,12 @@
             </div>
 
             ${o.tracking_number ? `
-              <div class="text-[10px] font-mono text-emerald-800 bg-emerald-50 px-2 py-1 rounded border border-emerald-100 font-bold truncate">
-                AWB: ${o.tracking_number}
+              <div class="text-[10px] font-mono text-emerald-800 bg-emerald-50 px-2 py-1 rounded border border-emerald-100 font-bold flex items-center justify-between">
+                <span class="truncate">AWB: ${o.tracking_number}</span>
+                <a href="${o.tracking_url || 'https://shiprocket.co/tracking/' + o.tracking_number}" target="_blank" class="text-blue-600 hover:underline flex items-center space-x-0.5 ml-1 flex-shrink-0">
+                  <span>Track</span>
+                  <i data-lucide="external-link" class="w-2.5 h-2.5"></i>
+                </a>
               </div>
             ` : ''}
 
@@ -814,12 +818,10 @@
                     <i data-lucide="truck" class="w-3 h-3 text-fyn-gold"></i>
                     <span>Dispatch via Shiprocket</span>
                   </button>
-                  ${!o.shiprocket_order_id ? `
-                    <button onclick="pushOrderToShiprocketDirect('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[10px] flex items-center space-x-1 shadow-xs" title="Log order directly into Shiprocket account">
-                      <i data-lucide="send" class="w-3 h-3 text-fyn-gold"></i>
-                      <span>Push to SR</span>
-                    </button>
-                  ` : ''}
+                  <button onclick="pushOrderToShiprocketDirect('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[10px] flex items-center space-x-1 shadow-xs" title="Re-sync or log order directly into Shiprocket">
+                    <i data-lucide="send" class="w-3 h-3 text-fyn-gold"></i>
+                    <span>Push to SR</span>
+                  </button>
                 </div>
               ` : ''}
 
@@ -827,9 +829,15 @@
                 <div class="flex items-center gap-1">
                   <button onclick="advanceStage('${o.id}', 'Delivered')" class="flex-1 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[10px] flex items-center justify-center space-x-1 shadow-xs">
                     <i data-lucide="check-circle" class="w-3 h-3"></i>
-                    <span>Mark as Fulfilled</span>
+                    <span>Fulfilled</span>
                   </button>
-                  <button onclick="openFulfillModal('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 font-bold text-[10px] flex items-center space-x-1" title="View live couriers or re-dispatch">
+                  ${o.shiprocket_shipment_id ? `
+                    <button onclick="printShiprocketLabel('${o.shiprocket_shipment_id}')" class="px-2 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 font-bold text-[10px] flex items-center space-x-1" title="Download & Print Shiprocket Shipping Label PDF">
+                      <i data-lucide="printer" class="w-3 h-3 text-indigo-700"></i>
+                      <span>Label</span>
+                    </button>
+                  ` : ''}
+                  <button onclick="openFulfillModal('${o.id}')" class="px-2 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 font-bold text-[10px] flex items-center space-x-1" title="View live couriers or re-dispatch">
                     <i data-lucide="truck" class="w-3 h-3 text-blue-600"></i>
                     <span>Couriers</span>
                   </button>
@@ -988,12 +996,29 @@
       }
     }
 
+    async function printShiprocketLabel(shipmentId) {
+      if (!shipmentId) {
+        alert("No Shiprocket shipment found for this order.");
+        return;
+      }
+      try {
+        const res = await ShiprocketClient.generateLabel(shipmentId);
+        if (res.success && res.label_url) {
+          window.open(res.label_url, '_blank');
+        } else {
+          alert("Shiprocket Label Notice: " + (res.error || "Label generation is processing in Shiprocket. You can also view it on app.shiprocket.in."));
+        }
+      } catch (e) {
+        alert("Error opening label: " + e.message);
+      }
+    }
+
     async function pushOrderToShiprocketDirect(orderId) {
       const o = allOrders.find(x => x.id === orderId);
       if (!o) return;
 
       try {
-        const res = await ShiprocketClient.pushOrder(o);
+        const res = await ShiprocketClient.pushOrder({ ...o, force_fresh: true });
         if (!res.success) {
           throw new Error(res.error || "Order sync failed");
         }
@@ -1004,7 +1029,7 @@
         o.payment_status = 'Paid';
         renderAllViews();
 
-        alert(`🎉 Order #${o.order_number} successfully logged into your Shiprocket account!\n\nShiprocket Order ID: #${res.order_id}\nShiprocket Shipment ID: #${res.shipment_id}\n\nIt is now live in your Shiprocket Domestic Dashboard (app.shiprocket.in)!`);
+        alert(`🎉 Order #${o.order_number} successfully logged into your Shiprocket account!\n\nShiprocket Order ID: #${res.order_id}\nShiprocket Shipment ID: #${res.shipment_id}\nStatus: ${res.status || 'NEW'}\n\nIt is now live in your Shiprocket Domestic Dashboard (app.shiprocket.in under "New" / "All" orders)!`);
       } catch (err) {
         alert("Shiprocket Sync Error: " + err.message);
       }
@@ -1165,23 +1190,24 @@
       const order = allOrders.find(x => x.id === orderId);
       if (!order) return;
 
-      const courierId = document.getElementById('dispatch-selected-courier-id').value || '1';
+      const courierId = document.getElementById('dispatch-selected-courier-id').value || '10';
       const courierName = document.getElementById('dispatch-selected-courier-name').value || 'Shiprocket Express';
       const exactRate = document.getElementById('dispatch-selected-rate').value || '0';
       let manualAwb = document.getElementById('dispatch-awb').value.trim();
 
       const btn = document.getElementById('btn-confirm-dispatch');
       const btnText = document.getElementById('btn-confirm-dispatch-text');
-      if (btnText) btnText.innerText = "Dispatching via Shiprocket...";
+      if (btnText) btnText.innerText = "Dispatching via Shiprocket API...";
       if (btn) btn.disabled = true;
 
       try {
         let shipmentId = order.shiprocket_shipment_id;
         let generatedAwb = manualAwb;
+        let printableLabelUrl = '';
 
-        // 1. If not pushed to Shiprocket yet, push it now!
+        // 1. Ensure order is pushed and active on Shiprocket
         if (!shipmentId || !order.shiprocket_order_id) {
-          const pushRes = await ShiprocketClient.pushOrder(order);
+          const pushRes = await ShiprocketClient.pushOrder({ ...order, force_fresh: true });
           if (!pushRes.success) {
             throw new Error(pushRes.error || "Failed to register order in Shiprocket");
           }
@@ -1192,26 +1218,55 @@
 
         // 2. Call Assign Courier API on Shiprocket
         if (shipmentId && !manualAwb) {
-          const assignRes = await ShiprocketClient.assignCourier(shipmentId, courierId);
+          let assignRes = await ShiprocketClient.assignCourier(shipmentId, courierId);
+
+          // Self-healing: if shipment was canceled on Shiprocket, re-create active order and retry assign
+          if (!assignRes.success && (String(assignRes.error).toLowerCase().includes('cancel') || String(assignRes.error).toLowerCase().includes('not found'))) {
+            console.warn("Shipment was canceled or invalid on Shiprocket. Creating fresh active shipment...");
+            const pushRes = await ShiprocketClient.pushOrder({ ...order, force_fresh: true });
+            if (pushRes.success && pushRes.shipment_id) {
+              shipmentId = pushRes.shipment_id;
+              order.shiprocket_order_id = String(pushRes.order_id);
+              order.shiprocket_shipment_id = String(pushRes.shipment_id);
+              assignRes = await ShiprocketClient.assignCourier(shipmentId, courierId);
+            }
+          }
+
           if (assignRes.success && assignRes.awb_code) {
             generatedAwb = assignRes.awb_code;
+          } else {
+            throw new Error(assignRes.error || "Shiprocket rejected courier assignment. Please check wallet balance or pickup address.");
           }
         }
 
         if (!generatedAwb) {
-          generatedAwb = 'SR-' + courierName.replace(/[^A-Za-z]/g, '').slice(0, 4).toUpperCase() + '-' + Math.floor(10000000 + Math.random() * 90000000);
+          throw new Error("No AWB was generated by Shiprocket. Please select an available courier partner.");
         }
 
         const trackingUrl = `https://shiprocket.co/tracking/${generatedAwb}`;
 
-        // 3. Update Supabase
+        // 3. Auto-generate shipping label PDF
+        try {
+          if (shipmentId) {
+            const labelRes = await ShiprocketClient.generateLabel(shipmentId);
+            if (labelRes.success && labelRes.label_url) {
+              printableLabelUrl = labelRes.label_url;
+            }
+          }
+        } catch (le) {
+          console.warn("Auto label fetch error:", le);
+        }
+
+        // 4. Update Supabase
         if (supabaseClient) {
           await supabaseClient.from('fyn_orders').update({
             status: 'Shipped',
             carrier: courierName,
             tracking_number: generatedAwb,
             tracking_url: trackingUrl,
-            admin_notes: `Dispatched with ${courierName}. Shiprocket Cost: ₹${exactRate}. AWB: ${generatedAwb}`,
+            shiprocket_order_id: String(order.shiprocket_order_id || ''),
+            shiprocket_shipment_id: String(shipmentId || ''),
+            admin_notes: `Dispatched with ${courierName}. Shiprocket Rate: ₹${exactRate}. Live AWB: ${generatedAwb}.${printableLabelUrl ? ' Label: ' + printableLabelUrl : ''}`,
             updated_at: new Date().toISOString()
           }).eq('id', orderId);
         }
@@ -1220,6 +1275,7 @@
         order.carrier = courierName;
         order.tracking_number = generatedAwb;
         order.tracking_url = trackingUrl;
+        order.shiprocket_shipment_id = String(shipmentId || '');
 
         localStorage.setItem('fyn_admin_orders_cache', JSON.stringify(allOrders));
         localStorage.setItem('fyn_orders_cache', JSON.stringify(allOrders));
@@ -1227,7 +1283,7 @@
         closeDispatchModal();
         renderAllViews();
 
-        alert(`🚀 Order #${order.order_number} Dispatched Successfully!\n\nCourier: ${courierName}\nExact Cost Billed: ₹${exactRate}\nAWB Tracking Code: ${generatedAwb}\n\nLive tracking link generated and customer notified!`);
+        alert(`🚀 Order #${order.order_number} Dispatched Successfully via Shiprocket!\n\nCourier: ${courierName}\nExact Cost: ₹${exactRate}\nLive AWB Tracking Code: ${generatedAwb}\nShiprocket Order ID: #${order.shiprocket_order_id}\n\nThe order is now in "Ready To Ship" on your live Shiprocket dashboard (app.shiprocket.in)!`);
       } catch (err) {
         alert("Dispatch Error: " + err.message);
       } finally {

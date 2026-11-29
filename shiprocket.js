@@ -264,8 +264,14 @@ const ShiprocketClient = {
 
       const pickupLoc = cfg.pickup_location || 'Home';
 
+      // Ensure unique order_id on Shiprocket if re-creating
+      let srOrderId = order.order_number;
+      if (order.force_fresh) {
+        srOrderId = `${order.order_number}-R${Math.floor(100 + Math.random() * 900)}`;
+      }
+
       const orderPayload = {
-        order_id: order.order_number,
+        order_id: srOrderId,
         order_date: orderDateStr,
         pickup_location: pickupLoc,
         channel_id: '',
@@ -306,8 +312,29 @@ const ShiprocketClient = {
         })
       });
 
-      const data = await res.json();
+      let data = await res.json();
       console.log('Shiprocket order response:', data);
+
+      // Self-healing: If Shiprocket returned an existing cancelled order, generate a fresh active order with retry suffix!
+      if (data && (data.status === 'CANCELED' || data.status_code === 5)) {
+        console.warn('Shiprocket returned cancelled order, re-creating with fresh active order ID...');
+        orderPayload.order_id = `${order.order_number}-R${Math.floor(100 + Math.random() * 900)}`;
+        const retryRes = await fetch(`${SHIPROCKET_FN_URL}?action=create-order`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-shiprocket-token': token
+          },
+          body: JSON.stringify({
+            token: token,
+            orderPayload
+          })
+        });
+        const retryData = await retryRes.json();
+        if (retryData && retryData.order_id && retryData.status !== 'CANCELED') {
+          data = retryData;
+        }
+      }
 
       if (!res.ok || (data.status_code && data.status_code !== 1 && !data.order_id)) {
         throw new Error(data.message || (data.errors ? JSON.stringify(data.errors) : 'Order could not be pushed to Shiprocket.'));

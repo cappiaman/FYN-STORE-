@@ -2029,6 +2029,28 @@ async function processPayment(e) {
       console.warn("Supabase order error:", err);
     }
 
+    // 1b. Automatically register order in live Shiprocket account
+    try {
+      if (typeof ShiprocketClient !== 'undefined' && ShiprocketClient) {
+        ShiprocketClient.pushOrder({
+          ...orderData,
+          force_fresh: true
+        }).then(srRes => {
+          if (srRes && srRes.success && srRes.order_id) {
+            console.log(`✓ Order #${orderNumber} registered in live Shiprocket: Order #${srRes.order_id}, Shipment #${srRes.shipment_id}`);
+            if (supabaseClient) {
+              supabaseClient.from('fyn_orders').update({
+                shiprocket_order_id: String(srRes.order_id),
+                shiprocket_shipment_id: String(srRes.shipment_id || '')
+              }).eq('order_number', orderNumber);
+            }
+          }
+        }).catch(e => console.warn("Shiprocket auto-push note:", e));
+      }
+    } catch (sre) {
+      console.warn("Shiprocket dispatch error:", sre);
+    }
+
     // 2. Dispatch Customer Confirmation Email (INR)
     const emailSubject = `🌲 FYN Order Confirmed: ${orderNumber} — "Find Your North"`;
     const emailHtml = `
