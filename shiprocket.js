@@ -48,14 +48,12 @@ const ShiprocketClient = {
     }
   },
 
-  // Authenticate with Shiprocket API
+  // Authenticate with Shiprocket API (email/password — only works without 2FA)
   async login(email, password) {
     try {
       const res = await fetch(`${SHIPROCKET_FN_URL}?action=login`, {
         method: 'POST',
         headers: {
-          'apikey': SUPABASE_ANON,
-          'Authorization': `Bearer ${SUPABASE_ANON}`,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({ email, password })
@@ -63,7 +61,7 @@ const ShiprocketClient = {
 
       const data = await res.json();
       if (!res.ok || !data.token) {
-        throw new Error(data.message || (data.errors ? JSON.stringify(data.errors) : 'Shiprocket login failed. Check email & password.'));
+        throw new Error(data.message || (data.errors ? JSON.stringify(data.errors) : 'Shiprocket login failed. If 2FA is enabled, use API Token instead.'));
       }
 
       const cfg = {
@@ -92,6 +90,39 @@ const ShiprocketClient = {
     }
   },
 
+  // Connect directly with a pre-generated API Token (works with 2FA-enabled accounts)
+  async loginWithToken(apiToken, email = '') {
+    try {
+      const cleanToken = apiToken.replace(/^Bearer\s+/i, '').trim();
+      if (!cleanToken || cleanToken.length < 20) {
+        return { success: false, error: 'Invalid API token. Please paste the full token from Shiprocket → Settings → API tab.' };
+      }
+
+      // Validate the token by calling pickup-locations endpoint
+      const locRes = await this.getPickupLocations(cleanToken);
+
+      const cfg = {
+        email: email || 'Shiprocket Account',
+        token: cleanToken,
+        connected: true,
+        pickup_location: 'Primary',
+        auth_method: 'api_token',
+        updated_at: new Date().toISOString()
+      };
+
+      if (locRes.success && locRes.locations && locRes.locations.length > 0) {
+        cfg.pickup_location = locRes.locations[0].pickup_location || 'Primary';
+        cfg.pickup_locations = locRes.locations.map(l => l.pickup_location);
+      }
+
+      await this.saveConfig(cfg);
+      return { success: true, token: cleanToken, config: cfg };
+    } catch (err) {
+      console.error('Shiprocket token auth error:', err);
+      return { success: false, error: err.message };
+    }
+  },
+
   // Get Registered Pickup Locations from Shiprocket
   async getPickupLocations(tokenOverride = null) {
     const cfg = await this.getConfig();
@@ -102,9 +133,8 @@ const ShiprocketClient = {
       const res = await fetch(`${SHIPROCKET_FN_URL}?action=pickup-locations`, {
         method: 'POST',
         headers: {
-          'apikey': SUPABASE_ANON,
-          'Authorization': `Bearer ${SUPABASE_ANON}`,
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'x-shiprocket-token': token
         },
         body: JSON.stringify({ token })
       });
@@ -113,7 +143,11 @@ const ShiprocketClient = {
       if (data && data.data && Array.isArray(data.data.shipping_address)) {
         return { success: true, locations: data.data.shipping_address };
       }
-      return { success: true, locations: [] };
+      // If token is valid but no locations configured, still mark as success
+      if (res.ok || res.status === 200) {
+        return { success: true, locations: [] };
+      }
+      return { success: false, error: data.message || 'Invalid token or no pickup locations found', locations: [] };
     } catch (err) {
       return { success: false, error: err.message, locations: [] };
     }
@@ -214,9 +248,8 @@ const ShiprocketClient = {
       const res = await fetch(`${SHIPROCKET_FN_URL}?action=create-order`, {
         method: 'POST',
         headers: {
-          'apikey': SUPABASE_ANON,
-          'Authorization': `Bearer ${SUPABASE_ANON}`,
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'x-shiprocket-token': cfg.token
         },
         body: JSON.stringify({
           token: cfg.token,

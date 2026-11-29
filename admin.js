@@ -3259,35 +3259,37 @@ function calculateLiveShiprocketProductEstimate() {
 
 async function handleShiprocketAuth() {
   const emailInput = document.getElementById('shiprocket-email');
-  const passInput = document.getElementById('shiprocket-token');
+  const tokenTextarea = document.getElementById('shiprocket-api-token');
   const btn = document.getElementById('btn-connect-shiprocket');
   const btnText = document.getElementById('btn-connect-shiprocket-text');
 
   const email = (emailInput ? emailInput.value : '').trim();
-  const password = (passInput ? passInput.value : '').trim();
+  const apiToken = (tokenTextarea ? tokenTextarea.value : '').trim();
 
-  if (!email || !password) {
-    alert("Please enter both your Shiprocket account email and password.");
+  if (!apiToken) {
+    alert("Please paste your Shiprocket API Token in the token field.\n\nGet it from: Shiprocket → Settings → API tab → Generate Token.\n\nThis bypasses 2-step verification completely.");
     return;
   }
 
-  if (btnText) btnText.innerText = "Authenticating with Shiprocket...";
+  if (btnText) btnText.innerText = "Validating API Token...";
   if (btn) btn.disabled = true;
 
   try {
-    const res = await ShiprocketClient.login(email, password);
+    // Use the API token directly — bypass email/password login entirely
+    // This works for accounts with 2FA enabled
+    const res = await ShiprocketClient.loginWithToken(apiToken, email);
     if (!res.success) {
-      throw new Error(res.error || "Login failed");
+      throw new Error(res.error || "API Token validation failed");
     }
 
     const cfg = res.config;
     updateShiprocketUI(cfg);
 
-    alert(`✓ Successfully Connected to Shiprocket!\nAccount: ${cfg.email}\nPickup Location: ${cfg.pickup_location}\n\nYour orders will now directly sync with your Shiprocket account!`);
+    alert(`✓ Shiprocket Connected via API Token!\nAccount: ${cfg.email || email || 'Your Account'}\nPickup: ${cfg.pickup_location}\n\nOrders will now auto-sync to Shiprocket!`);
   } catch (err) {
-    alert("Shiprocket Authentication Failed: " + err.message + "\n\nPlease ensure your Shiprocket account email and password are correct.");
+    alert("Shiprocket Connection Failed: " + err.message + "\n\nPlease ensure:\n1. The API Token is complete (starts with eyJ...)\n2. You copied the full token from Shiprocket → Settings → API tab.");
   } finally {
-    if (btnText) btnText.innerText = "Authenticate & Connect with Shiprocket";
+    if (btnText) btnText.innerText = "Save & Activate API Token";
     if (btn) btn.disabled = false;
   }
 }
