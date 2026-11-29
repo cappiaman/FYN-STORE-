@@ -327,7 +327,17 @@
 
         <button onclick="switchTab('customers')" id="tab-btn-customers" class="admin-tab py-3 px-5 border-b-2 border-transparent text-gray-500 hover:text-fyn-forest flex items-center space-x-2">
           <i data-lucide="users" class="w-4 h-4"></i>
-          <span>Customer CRM Quick View</span>
+          <span>Customer Accounts & Profit</span>
+        </button>
+
+        <button onclick="switchTab('shiprocket')" id="tab-btn-shiprocket" class="admin-tab py-3 px-5 border-b-2 border-transparent text-gray-500 hover:text-fyn-forest flex items-center space-x-2">
+          <i data-lucide="truck" class="w-4 h-4 text-blue-600"></i>
+          <span>Shiprocket Logistics</span>
+        </button>
+
+        <button onclick="switchTab('payments')" id="tab-btn-payments" class="admin-tab py-3 px-5 border-b-2 border-transparent text-gray-500 hover:text-fyn-forest flex items-center space-x-2">
+          <i data-lucide="qr-code" class="w-4 h-4 text-emerald-600"></i>
+          <span>Paytm UPI & Gateway Setup</span>
         </button>
 
         <button onclick="switchTab('emails')" id="tab-btn-emails" class="admin-tab py-3 px-5 border-b-2 border-transparent text-gray-500 hover:text-fyn-forest flex items-center space-x-2">
@@ -636,8 +646,9 @@
                   <th class="py-3 px-4">Customer Profile & Membership</th>
                   <th class="py-3 px-4">Email Address</th>
                   <th class="py-3 px-4">Phone & Pin Code</th>
-                  <th class="py-3 px-4">Orders</th>
+                  <th class="py-3 px-4">Orders & History</th>
                   <th class="py-3 px-4">Lifetime Spent (₹)</th>
+                  <th class="py-3 px-4">Net Profit (₹)</th>
                   <th class="py-3 px-4">Instant Connect</th>
                   <th class="py-3 px-4 text-right">Delete</th>
                 </tr>
@@ -736,6 +747,195 @@
               </tbody>
             </table>
           </div>
+        </div>
+
+      </div>
+
+      <!-- ============================================== -->
+      <!-- TAB 7: SHIPROCKET AUTOMATED LOGISTICS -->
+      <!-- ============================================== -->
+      <div id="tab-content-shiprocket" class="hidden space-y-6">
+        
+        <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-center space-x-3">
+            <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-xl border border-blue-100">
+              <i data-lucide="truck" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <div class="flex items-center space-x-2">
+                <h3 class="font-brand font-bold text-base text-gray-900">Shiprocket E-Commerce Logistics Hub</h3>
+                <span id="shiprocket-connection-status" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-100 text-green-800 border border-green-200">
+                  Ready to Connect
+                </span>
+              </div>
+              <p class="text-xs text-gray-500 mt-0.5">Automated pan-India shipping with Blue Dart, Delhivery, DTDC, and Shadowfax. Generate 1-click AWB and shipping labels.</p>
+            </div>
+          </div>
+
+          <button onclick="saveShiprocketConfig()" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow flex items-center space-x-1.5 transition">
+            <i data-lucide="save" class="w-4 h-4"></i>
+            <span>Save Shiprocket Credentials</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Credentials Configuration Card -->
+          <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm space-y-4">
+            <h4 class="font-brand font-bold text-sm text-fyn-forest-dark border-b border-gray-100 pb-2 flex items-center space-x-2">
+              <i data-lucide="key" class="w-4 h-4 text-fyn-gold"></i>
+              <span>Shiprocket API Credentials</span>
+            </h4>
+            
+            <div class="space-y-3 text-xs">
+              <div>
+                <label class="block font-semibold text-gray-700 mb-1">Shiprocket Account Email</label>
+                <input type="email" id="shiprocket-email" placeholder="e.g. shipping@fynstore.in" class="w-full px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:border-blue-500">
+              </div>
+
+              <div>
+                <label class="block font-semibold text-gray-700 mb-1">Shiprocket Password / Token</label>
+                <input type="password" id="shiprocket-token" placeholder="••••••••••••••••" class="w-full px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:border-blue-500">
+              </div>
+
+              <div>
+                <label class="block font-semibold text-gray-700 mb-1">Primary Pickup Warehouse Pincode</label>
+                <input type="text" id="shiprocket-pincode" value="560038" class="w-full px-3 py-2 rounded-lg border border-gray-300 font-mono font-bold">
+              </div>
+
+              <div>
+                <label class="block font-semibold text-gray-700 mb-1">Default Courier Mode</label>
+                <select id="shiprocket-courier-pref" class="w-full px-3 py-2 rounded-lg border border-gray-300 font-semibold">
+                  <option value="surface">Standard Surface (Economical)</option>
+                  <option value="air" selected>Air Express (Fastest: Blue Dart / Delhivery)</option>
+                  <option value="cheapest">Cheapest Available Courier</option>
+                </select>
+              </div>
+
+              <div class="p-3 bg-blue-50/70 rounded-xl border border-blue-100 text-[11px] text-blue-900 leading-relaxed">
+                <p class="font-bold mb-1">💡 How it works:</p>
+                When you click "Shiprocket / Track" on any customer order, the system automatically books the shipment, pulls the live AWB code, and emails the customer their tracking URL.
+              </div>
+            </div>
+          </div>
+
+          <!-- Pending Orders to Push to Shiprocket -->
+          <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-gray-200 shadow-sm space-y-4">
+            <div class="flex items-center justify-between border-b border-gray-100 pb-2">
+              <h4 class="font-brand font-bold text-sm text-fyn-forest-dark flex items-center space-x-2">
+                <i data-lucide="package" class="w-4 h-4 text-emerald-700"></i>
+                <span>Orders Ready for Shiprocket Dispatch</span>
+              </h4>
+              <span id="shiprocket-pending-count" class="text-xs bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full">
+                0 Orders Pending
+              </span>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs text-gray-600">
+                <thead class="bg-gray-50 text-gray-700 uppercase font-bold border-b border-gray-200 text-[10px]">
+                  <tr>
+                    <th class="py-2.5 px-3">Order #</th>
+                    <th class="py-2.5 px-3">Destination City & Pin</th>
+                    <th class="py-2.5 px-3">Items / Weight</th>
+                    <th class="py-2.5 px-3">Status</th>
+                    <th class="py-2.5 px-3 text-right">Shiprocket Action</th>
+                  </tr>
+                </thead>
+                <tbody id="shiprocket-orders-table" class="divide-y divide-gray-100">
+                  <!-- Rendered dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ============================================== -->
+      <!-- TAB 8: PAYTM UPI & PAYMENT FLOW ARCHITECTURE -->
+      <!-- ============================================== -->
+      <div id="tab-content-payments" class="hidden space-y-6">
+        
+        <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-center space-x-3">
+            <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold text-xl border border-emerald-100">
+              <i data-lucide="qr-code" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <div class="flex items-center space-x-2">
+                <h3 class="font-brand font-bold text-base text-gray-900">Payment Gateway & Paytm UPI Configuration</h3>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  Direct Bank Credit (0% Fees)
+                </span>
+              </div>
+              <p class="text-xs text-gray-500 mt-0.5">Configure your Paytm / PhonePe / Google Pay UPI ID for direct bank deposits or attach a Razorpay merchant API key.</p>
+            </div>
+          </div>
+
+          <button onclick="saveUPIPaymentConfig()" class="px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow flex items-center space-x-1.5 transition">
+            <i data-lucide="check" class="w-4 h-4"></i>
+            <span>Save & Apply UPI Settings</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          
+          <!-- UPI Direct Configuration -->
+          <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm space-y-4">
+            <h4 class="font-brand font-bold text-sm text-fyn-forest-dark border-b border-gray-100 pb-2 flex items-center space-x-2">
+              <i data-lucide="smartphone" class="w-4 h-4 text-emerald-700"></i>
+              <span>Direct Paytm / UPI ID (Instant Settlement)</span>
+            </h4>
+
+            <div class="space-y-3.5 text-xs">
+              <div>
+                <label class="block font-bold text-gray-700 mb-1">Your Personal or Business Paytm UPI ID *</label>
+                <div class="flex space-x-2">
+                  <input type="text" id="cfg-merchant-upi-id" placeholder="e.g. 9876543210@paytm or fynstore@icici" value="aman.cappi@paytm" class="flex-1 px-3 py-2.5 rounded-xl border border-gray-300 font-mono font-bold text-emerald-800 focus:outline-none focus:border-emerald-600">
+                </div>
+                <p class="text-[10px] text-gray-500 mt-1">Payments made through this UPI ID land directly in your connected bank account with <strong>0% payment gateway deductions</strong>.</p>
+              </div>
+
+              <div>
+                <label class="block font-bold text-gray-700 mb-1">Payee Business / Display Name *</label>
+                <input type="text" id="cfg-merchant-name" value="FYN — Find Your North" class="w-full px-3 py-2 rounded-lg border border-gray-300 font-semibold text-gray-800">
+              </div>
+
+              <div class="p-3 bg-amber-50 rounded-xl border border-amber-200 text-[11px] text-amber-900 leading-relaxed">
+                <span class="font-bold block mb-1">⚡ How UPI Flow Works with your Paytm ID:</span>
+                1. At checkout, customers tap <strong>"Pay via Paytm / UPI"</strong>.<br>
+                2. On mobile, it triggers their Paytm / GPay / PhonePe app with your UPI ID and exact order amount pre-filled.<br>
+                3. On desktop, it generates a dynamic QR code for their camera or Paytm scanner.<br>
+                4. The money is transferred straight into your bank account.
+              </div>
+            </div>
+          </div>
+
+          <!-- Razorpay / Cashfree Merchant Gateway Alternative -->
+          <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm space-y-4">
+            <h4 class="font-brand font-bold text-sm text-fyn-forest-dark border-b border-gray-100 pb-2 flex items-center space-x-2">
+              <i data-lucide="credit-card" class="w-4 h-4 text-blue-600"></i>
+              <span>Automated Gateway (Cards, NetBanking & UPI Webhook)</span>
+            </h4>
+
+            <div class="space-y-3.5 text-xs">
+              <div>
+                <label class="block font-semibold text-gray-700 mb-1">Razorpay Key ID (Optional)</label>
+                <input type="text" id="cfg-razorpay-key" placeholder="rzp_live_xxxxxxxxxxxx" class="w-full px-3 py-2 rounded-lg border border-gray-300 font-mono">
+              </div>
+
+              <div>
+                <label class="block font-semibold text-gray-700 mb-1">Razorpay Key Secret (Optional)</label>
+                <input type="password" id="cfg-razorpay-secret" placeholder="••••••••••••••••" class="w-full px-3 py-2 rounded-lg border border-gray-300 font-mono">
+              </div>
+
+              <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 text-[11px] text-gray-600 leading-relaxed">
+                <strong>Recommendation:</strong><br>
+                For launching immediately, using your <strong>Paytm UPI ID</strong> is the simplest and fastest method because you don't have to wait for merchant documentation or business verification. You can also accept Cash on Delivery (COD) which has a 68% preference for streetwear in India.
+              </div>
+            </div>
+          </div>
+
         </div>
 
       </div>

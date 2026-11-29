@@ -1074,11 +1074,16 @@ function copyUPILink() {
   const shippingFee = (subtotal >= SHIPPING_THRESHOLD_INR) ? 0 : FLAT_SHIPPING_FEE_INR;
   const total = Math.max(0, subtotal - discountAmount + shippingFee);
 
-  const upiUri = `upi://pay?pa=fynbrand@icici&pn=FYN%20Enterprises&am=${total.toFixed(2)}&cu=INR`;
+  const merchantUpi = localStorage.getItem('fyn_merchant_upi_id') || 'aman.cappi@paytm';
+  const merchantName = encodeURIComponent(localStorage.getItem('fyn_merchant_name') || 'FYN Enterprises');
+  const upiUri = `upi://pay?pa=${merchantUpi}&pn=${merchantName}&am=${total.toFixed(2)}&cu=INR&tn=FYN%20Expedition%20Order`;
+
   navigator.clipboard.writeText(upiUri).then(() => {
     const text = document.getElementById('upi-copy-text');
-    text.innerText = "UPI Link Copied!";
-    setTimeout(() => { text.innerText = "Copy UPI Payment Link"; }, 2000);
+    if (text) {
+      text.innerText = `UPI Link Copied (${merchantUpi})!`;
+      setTimeout(() => { text.innerText = "Copy UPI Payment Link"; }, 2500);
+    }
   });
 }
 
