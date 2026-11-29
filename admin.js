@@ -3197,45 +3197,86 @@ function calculateLiveShiprocketProductEstimate() {
   if (totEl) totEl.innerText = `₹${totalExecution}.00`;
 }
 
-function saveShiprocketConfig() {
-  const email = document.getElementById('shiprocket-email').value.trim();
-  const token = document.getElementById('shiprocket-token').value.trim();
-  const pincode = document.getElementById('shiprocket-pincode').value.trim();
-  const mode = document.getElementById('shiprocket-courier-pref').value;
+async function handleShiprocketAuth() {
+  const emailInput = document.getElementById('shiprocket-email');
+  const passInput = document.getElementById('shiprocket-token');
+  const btn = document.getElementById('btn-connect-shiprocket');
+  const btnText = document.getElementById('btn-connect-shiprocket-text');
 
-  const cfg = { email, token, pincode, mode, connected: !!(email && token) };
-  localStorage.setItem('fyn_shiprocket_cfg', JSON.stringify(cfg));
+  const email = (emailInput ? emailInput.value : '').trim();
+  const password = (passInput ? passInput.value : '').trim();
 
+  if (!email || !password) {
+    alert("Please enter both your Shiprocket account email and password.");
+    return;
+  }
+
+  if (btnText) btnText.innerText = "Authenticating with Shiprocket...";
+  if (btn) btn.disabled = true;
+
+  try {
+    const res = await ShiprocketClient.login(email, password);
+    if (!res.success) {
+      throw new Error(res.error || "Login failed");
+    }
+
+    const cfg = res.config;
+    updateShiprocketUI(cfg);
+
+    alert(`✓ Successfully Connected to Shiprocket!\nAccount: ${cfg.email}\nPickup Location: ${cfg.pickup_location}\n\nYour orders will now directly sync with your Shiprocket account!`);
+  } catch (err) {
+    alert("Shiprocket Authentication Failed: " + err.message + "\n\nPlease ensure your Shiprocket account email and password are correct.");
+  } finally {
+    if (btnText) btnText.innerText = "Authenticate & Connect with Shiprocket";
+    if (btn) btn.disabled = false;
+  }
+}
+
+function updateShiprocketUI(cfg) {
   const statusBadge = document.getElementById('shiprocket-connection-status');
-  if (statusBadge) {
-    if (cfg.connected) {
+  const authPill = document.getElementById('sr-auth-pill');
+  const emailInput = document.getElementById('shiprocket-email');
+  const pickupSel = document.getElementById('shiprocket-pickup-location');
+
+  if (cfg && cfg.connected) {
+    if (statusBadge) {
       statusBadge.innerText = 'Connected & Active';
       statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-100 text-green-800 border border-green-200';
-    } else {
+    }
+    if (authPill) {
+      authPill.innerText = `✓ Linked: ${cfg.email}`;
+      authPill.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold bg-green-100 text-green-800 border border-green-200';
+    }
+    if (emailInput && !emailInput.value) emailInput.value = cfg.email || '';
+
+    if (pickupSel && cfg.pickup_locations && cfg.pickup_locations.length > 0) {
+      pickupSel.innerHTML = cfg.pickup_locations.map(loc => 
+        `<option value="${loc}" ${loc === cfg.pickup_location ? 'selected' : ''}>${loc}</option>`
+      ).join('');
+    }
+  } else {
+    if (statusBadge) {
       statusBadge.innerText = 'Ready to Connect';
       statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200';
     }
+    if (authPill) {
+      authPill.innerText = 'Not Authenticated';
+      authPill.className = 'text-[10px] px-2 py-0.5 rounded-full font-bold bg-amber-100 text-amber-800';
+    }
   }
-
-  alert("Shiprocket configuration saved! When orders are placed, click 'Create Shiprocket AWB' to auto-dispatch.");
 }
 
-function loadShiprocketConfig() {
-  const saved = localStorage.getItem('fyn_shiprocket_cfg');
-  if (!saved) return;
+async function loadShiprocketConfig() {
   try {
-    const cfg = JSON.parse(saved);
-    if (document.getElementById('shiprocket-email')) document.getElementById('shiprocket-email').value = cfg.email || '';
-    if (document.getElementById('shiprocket-token')) document.getElementById('shiprocket-token').value = cfg.token || '';
-    if (document.getElementById('shiprocket-pincode')) document.getElementById('shiprocket-pincode').value = cfg.pincode || '560038';
-    if (document.getElementById('shiprocket-courier-pref')) document.getElementById('shiprocket-courier-pref').value = cfg.mode || 'air';
-
-    const statusBadge = document.getElementById('shiprocket-connection-status');
-    if (statusBadge && cfg.connected) {
-      statusBadge.innerText = 'Connected & Active';
-      statusBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-100 text-green-800 border border-green-200';
+    const cfg = await ShiprocketClient.getConfig();
+    if (cfg) {
+      updateShiprocketUI(cfg);
     }
   } catch (e) {}
+}
+
+async function saveShiprocketConfig() {
+  await handleShiprocketAuth();
 }
 
 async function saveFreeShippingPolicy() {
@@ -3363,33 +3404,35 @@ function renderShiprocketOrders() {
 }
 
 async function triggerShiprocketAutoDispatch(orderId, orderNum, email, name) {
-  const generatedAwb = 'SR-BLUEDART-' + Math.floor(10000000 + Math.random() * 90000000);
-  const trackingUrl = `https://shiprocket.co/tracking/${generatedAwb}`;
+  const order = adminOrders.find(o => o.id === orderId);
+  if (!order) return;
+
+  const cfg = await ShiprocketClient.getConfig();
+  if (!cfg || !cfg.token) {
+    alert("Shiprocket account is not connected yet!\n\nPlease enter your Shiprocket email & password in the 'Shiprocket Direct API Connect' card on the left and click 'Authenticate & Connect with Shiprocket' first.");
+    return;
+  }
 
   try {
-    if (supabaseClient) {
-      await supabaseClient.from('fyn_orders').update({
-        status: 'Shipped',
-        carrier: 'Shiprocket (Blue Dart Air Express)',
-        tracking_number: generatedAwb,
-        tracking_url: trackingUrl,
-        estimated_delivery: '2-4 Business Days'
-      }).eq('id', orderId);
+    const res = await ShiprocketClient.pushOrder(order);
+    if (!res.success) {
+      throw new Error(res.error || "Order push failed");
     }
 
-    // Update in-memory state
-    const order = adminOrders.find(o => o.id === orderId);
-    if (order) {
+    order.shiprocket_order_id = String(res.order_id);
+    order.shiprocket_shipment_id = String(res.shipment_id);
+    if (res.awb_code) {
+      order.tracking_number = res.awb_code;
+      order.tracking_url = `https://shiprocket.co/tracking/${res.awb_code}`;
       order.status = 'Shipped';
-      order.carrier = 'Shiprocket (Blue Dart Air Express)';
-      order.tracking_number = generatedAwb;
-      order.tracking_url = trackingUrl;
     }
 
     renderShiprocketOrders();
     renderOrdersTable();
-    alert(`Success! Shiprocket booked AWB: ${generatedAwb} via Blue Dart Air Express. Tracking notice dispatched.`);
+
+    alert(`🎉 Order #${orderNum} successfully pushed to your Shiprocket account!\n\nShiprocket Order ID: #${res.order_id}\nShiprocket Shipment ID: #${res.shipment_id}\n\nIt is now directly logged and visible in your Shiprocket Domestic Dashboard (app.shiprocket.in)!`);
   } catch (e) {
+    alert("Shiprocket Sync Error: " + e.message);
     console.error("Shiprocket dispatch error:", e);
   }
 }
