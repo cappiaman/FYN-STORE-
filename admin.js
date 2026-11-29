@@ -531,6 +531,17 @@ function renderOrdersTable() {
             <span class="text-[10px] text-red-600 font-bold italic px-1">Cancelled</span>
           `}
 
+          ${(order.status === 'Pending Verification' || order.payment_status === 'Failed / Invalid UTR' || order.payment_status !== 'Paid') ? `
+            <button 
+              onclick="notifyWrongUtrWhatsApp('${order.id}')"
+              class="px-2 py-1 rounded bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-[11px] shadow-sm transition inline-flex items-center space-x-1"
+              title="Send WhatsApp payment failure / wrong UTR reminder"
+            >
+              <i data-lucide="message-circle" class="w-3 h-3 text-emerald-600"></i>
+              <span>Wrong UTR</span>
+            </button>
+          ` : ''}
+
           ${(order.status === 'Pending' || order.status === 'Pending Verification' || !order.status) ? `
             <button 
               onclick="acceptOrder('${order.id}', '${order.order_number}', '${order.customer_email}', '${order.customer_name}')"
@@ -2703,6 +2714,55 @@ function closeSEOAnalyticsModal() {
 // ==========================================
 // 9. ORDER EDITING & CANCELLATION ENGINE
 // ==========================================
+
+async function notifyWrongUtrWhatsApp(orderId) {
+  const o = adminOrders.find(x => x.id === orderId);
+  if (!o) return;
+
+  const orderNum = o.order_number || 'Your Order';
+  const custName = o.customer_name || 'Customer';
+  const totalAmt = parseFloat(o.total_amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 });
+  const utrSubmitted = o.payment_transaction_id || o.upi_ref || o.transaction_id || 'Not Provided';
+
+  let phone = (o.customer_phone || '').replace(/[^0-9]/g, '');
+  if (phone.length === 10) phone = '91' + phone;
+  if (!phone || phone.length < 10) phone = '918376998899';
+
+  const message = `Hi ${custName},
+
+This is the FYN Team (fynstore.in) regarding your Order #${orderNum} for ₹${totalAmt}.
+
+⚠️ Payment Verification Alert:
+We were unable to verify your UPI payment with the submitted reference (UTR: ${utrSubmitted}).
+
+To process and dispatch your expedition gear, please reply here with:
+1️⃣ Your correct 12-digit UPI / UTR number from Paytm, GPay, PhonePe, or Bank SMS, OR
+2️⃣ A screenshot of the completed debit transaction.
+
+Once verified, your order will be packed and dispatched immediately! 🏔️
+
+Thank you,
+FYN — Find Your North Support`;
+
+  const waUrl = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+
+  o.payment_status = 'Failed / Invalid UTR';
+  o.admin_notes = `Payment verification failed: Invalid UTR '${utrSubmitted}'. WhatsApp reminder sent.`;
+  o.updated_at = new Date().toISOString();
+
+  try {
+    if (supabaseClient) {
+      await supabaseClient.from('fyn_orders').update({
+        payment_status: 'Failed / Invalid UTR',
+        admin_notes: o.admin_notes,
+        updated_at: o.updated_at
+      }).eq('id', orderId);
+    }
+  } catch (e) {}
+
+  renderOrdersTable();
+  window.open(waUrl, '_blank');
+}
 
 function openEditOrderModal(orderId) {
   const order = adminOrders.find(o => o.id === orderId);

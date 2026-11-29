@@ -2569,6 +2569,7 @@ async function loadCustomerOrders() {
         'Processing': 'bg-purple-100 text-purple-800 border-purple-200',
         'Shipped': 'bg-green-100 text-green-800 border-green-200',
         'Delivered': 'bg-emerald-100 text-emerald-800 border-emerald-200',
+        'Cancelled': 'bg-gray-100 text-gray-700 border-gray-300',
         'Rejected': 'bg-red-100 text-red-800 border-red-200'
       };
 
@@ -2577,6 +2578,8 @@ async function loadCustomerOrders() {
         month: 'short',
         year: 'numeric'
       });
+
+      const isUtrFailed = (ord.payment_status === 'Failed / Invalid UTR');
 
       return `
         <div class="p-4 bg-white rounded-xl border border-gray-200 shadow-sm space-y-2.5">
@@ -2591,6 +2594,29 @@ async function loadCustomerOrders() {
             <span class="font-semibold block truncate">${itemsSummary}</span>
             <span class="text-[11px] text-gray-500">Ordered on ${dateStr} • Amount: <strong class="text-gray-900">${formatINR(ord.total_amount)}</strong></span>
           </div>
+
+          ${isUtrFailed ? `
+            <div class="p-3 bg-amber-50 border border-amber-300 rounded-lg text-amber-950 text-xs space-y-1.5">
+              <div class="flex items-center space-x-1.5 font-bold text-amber-900">
+                <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600"></i>
+                <span>⚠️ Payment Verification Required</span>
+              </div>
+              <p class="text-[11px] text-amber-800 leading-snug">
+                We were unable to verify your UPI reference number. Please message FYN Support on WhatsApp with your correct 12-digit UTR or debit screenshot to dispatch your gear.
+              </p>
+              <a href="https://wa.me/918376998899?text=${encodeURIComponent(`Hi FYN Support, I am sending the updated UPI transaction screenshot / UTR for Order #${ord.order_number}`)}" target="_blank" class="inline-flex items-center space-x-1 text-emerald-800 font-bold underline text-[11px] hover:text-emerald-950">
+                <i data-lucide="message-circle" class="w-3.5 h-3.5 text-emerald-600"></i>
+                <span>Send Correct UTR on WhatsApp ↗</span>
+              </a>
+            </div>
+          ` : ''}
+
+          ${ord.status === 'Cancelled' ? `
+            <div class="p-2.5 bg-gray-50 border border-gray-200 rounded-lg text-gray-600 text-[11px] flex items-center space-x-1.5">
+              <i data-lucide="x-circle" class="w-3.5 h-3.5 text-gray-400"></i>
+              <span>Order has been cancelled. ${ord.admin_notes ? '(' + ord.admin_notes + ')' : ''}</span>
+            </div>
+          ` : ''}
 
           ${ord.tracking_number ? `
             <div class="pt-2 border-t border-gray-100 flex items-center justify-between bg-fyn-sand -mx-4 -mb-4 p-3 rounded-b-xl text-xs">
