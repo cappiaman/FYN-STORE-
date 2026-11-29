@@ -1104,23 +1104,71 @@
           <input type="text" id="prod-image" required value="brand_assets/products/fyn_sand_tee.jpg" class="w-full px-3 py-2 rounded-lg border border-gray-300">
         </div>
 
-        <!-- Free Shipping & Weight Configuration for this Drop -->
-        <div class="grid grid-cols-2 gap-3 p-3 bg-emerald-50/70 rounded-xl border border-emerald-200">
-          <div>
-            <label class="block font-bold text-emerald-950 mb-1">Product Free Shipping</label>
-            <label class="inline-flex items-center space-x-2 cursor-pointer mt-1">
-              <input type="checkbox" id="prod-free-shipping" class="w-4 h-4 text-emerald-700 rounded border-gray-300">
-              <span class="font-bold text-xs text-gray-800">Always Free Shipping for this item</span>
-            </label>
-            <p class="text-[10px] text-gray-500 mt-0.5">Overrides cart threshold (always ship ₹0).</p>
+        <!-- Package Size, Dead Weight & Shiprocket Pricing Matrix -->
+        <div class="p-3.5 bg-blue-50/70 rounded-xl border border-blue-200 space-y-3">
+          <div class="flex items-center justify-between border-b border-blue-100 pb-1.5">
+            <h4 class="font-brand font-bold text-xs text-blue-950 flex items-center space-x-1.5">
+              <i data-lucide="package" class="w-4 h-4 text-blue-600"></i>
+              <span>Package Size, Weight & Shiprocket Execution Pricing</span>
+            </h4>
+            <span class="text-[10px] font-bold bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">
+              Volumetric Matrix
+            </span>
           </div>
-          <div>
-            <label class="block font-bold text-emerald-950 mb-1">Item Parcel Weight (kg) *</label>
-            <div class="relative">
-              <input type="number" id="prod-weight" step="0.05" value="0.45" class="w-full px-3 py-1.5 rounded-lg border border-gray-300 font-bold text-xs">
-              <span class="absolute right-2.5 top-1.5 text-gray-400 font-bold text-[10px]">KG</span>
+
+          <div class="grid grid-cols-4 gap-2">
+            <div>
+              <label class="block font-bold text-gray-700 mb-1 text-[11px]">Length (cm) *</label>
+              <input type="number" id="prod-pkg-length" step="1" value="30" oninput="calculateLiveShiprocketProductEstimate()" class="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 font-bold text-xs text-gray-800 focus:outline-none focus:border-blue-500">
             </div>
-            <p class="text-[10px] text-gray-500 mt-0.5">Used for Shiprocket rate & limit calculations.</p>
+            <div>
+              <label class="block font-bold text-gray-700 mb-1 text-[11px]">Breadth (cm) *</label>
+              <input type="number" id="prod-pkg-breadth" step="1" value="25" oninput="calculateLiveShiprocketProductEstimate()" class="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 font-bold text-xs text-gray-800 focus:outline-none focus:border-blue-500">
+            </div>
+            <div>
+              <label class="block font-bold text-gray-700 mb-1 text-[11px]">Height (cm) *</label>
+              <input type="number" id="prod-pkg-height" step="1" value="5" oninput="calculateLiveShiprocketProductEstimate()" class="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 font-bold text-xs text-gray-800 focus:outline-none focus:border-blue-500">
+            </div>
+            <div>
+              <label class="block font-bold text-gray-700 mb-1 text-[11px]">Dead Wt (kg) *</label>
+              <input type="number" id="prod-weight" step="0.05" value="0.45" oninput="calculateLiveShiprocketProductEstimate()" class="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 font-bold text-xs text-gray-800 focus:outline-none focus:border-blue-500">
+            </div>
+          </div>
+
+          <!-- Live Shiprocket Cost & RTO Breakdown Box -->
+          <div class="p-2.5 bg-white rounded-lg border border-blue-100 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+            <div class="bg-gray-50 p-2 rounded-lg border border-gray-100">
+              <span class="text-[10px] text-gray-400 block font-semibold">Volumetric Wt</span>
+              <span id="prod-est-vol-weight" class="font-extrabold text-gray-700 text-xs">0.75 kg</span>
+              <span class="text-[9px] text-gray-400 block">(L×B×H / 5000)</span>
+            </div>
+            <div class="bg-blue-50/50 p-2 rounded-lg border border-blue-100">
+              <span class="text-[10px] text-blue-700 block font-semibold">Chargeable Wt</span>
+              <span id="prod-est-chargeable-wt" class="font-extrabold text-blue-950 text-xs">0.75 kg</span>
+              <span id="prod-est-wt-type" class="text-[9px] text-blue-600 block">Volumetric applied</span>
+            </div>
+            <div class="bg-indigo-50/50 p-2 rounded-lg border border-indigo-100">
+              <span class="text-[10px] text-indigo-700 block font-semibold">Forward Courier</span>
+              <span id="prod-est-forward-fee" class="font-extrabold text-indigo-950 text-xs">₹92.00</span>
+              <span class="text-[9px] text-indigo-600 block">Air Express + GST</span>
+            </div>
+            <div class="bg-amber-50/50 p-2 rounded-lg border border-amber-100">
+              <span class="text-[10px] text-amber-700 block font-semibold">RTO Risk Reserve</span>
+              <span id="prod-est-rto-fee" class="font-extrabold text-amber-950 text-xs">₹68.00</span>
+              <span class="text-[9px] text-amber-600 block">Held for 5-day window</span>
+            </div>
+          </div>
+
+          <!-- Total Execution Fee & Policy Note -->
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between pt-1 gap-2 text-xs">
+            <div class="flex items-center space-x-2">
+              <input type="checkbox" id="prod-free-shipping" class="w-4 h-4 text-emerald-700 rounded border-gray-300">
+              <label for="prod-free-shipping" class="font-bold text-gray-800 cursor-pointer">Always 100% Free Shipping for Customer</label>
+            </div>
+            <div class="text-left sm:text-right">
+              <span class="text-[10px] text-gray-500 block">Total Est. Shiprocket Execution:</span>
+              <span id="prod-est-total-execution" class="font-extrabold text-fyn-forest text-sm">₹160.00</span>
+            </div>
           </div>
         </div>
 
@@ -1365,6 +1413,81 @@
     </div>
   </div>
 
+  <!-- 5.5 VIEW CUSTOMER ORDERS & PROFIT DRILLDOWN MODAL -->
+  <div id="modal-customer-orders" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-4xl w-full p-6 shadow-2xl relative my-8 border-t-8 border-fyn-forest">
+      <div class="flex items-center justify-between pb-3 border-b border-gray-200 mb-4">
+        <div>
+          <div class="flex items-center space-x-2">
+            <span class="p-1.5 rounded-lg bg-emerald-100 text-emerald-800">
+              <i data-lucide="user-check" class="w-4 h-4"></i>
+            </span>
+            <h3 class="font-brand font-bold text-fyn-forest-dark text-lg" id="cust-orders-title-name">Customer Orders & Unit Profit</h3>
+          </div>
+          <p class="text-xs text-gray-500 mt-0.5" id="cust-orders-title-email">customer@domain.com</p>
+        </div>
+        <div class="flex items-center space-x-3">
+          <span id="cust-orders-count-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-fyn-sand text-fyn-forest border border-fyn-sand-dark">
+            0 Orders
+          </span>
+          <button onclick="closeCustomerOrdersModal()" class="text-gray-400 hover:text-gray-600 p-1 rounded-lg">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Lifetime Customer Economics Summary -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4 text-center">
+        <div class="p-3 bg-gray-50 rounded-xl border border-gray-200">
+          <p class="text-[10px] font-bold text-gray-500 uppercase">Lifetime Spend (Gross)</p>
+          <h4 id="cust-total-gross" class="text-base font-extrabold text-gray-900 mt-0.5">₹0.00</h4>
+        </div>
+        <div class="p-3 bg-emerald-50 rounded-xl border border-emerald-200">
+          <p class="text-[10px] font-bold text-emerald-800 uppercase">Net Profit Earned</p>
+          <h4 id="cust-total-net-profit" class="text-base font-extrabold text-emerald-900 mt-0.5">₹0.00</h4>
+        </div>
+        <div class="p-3 bg-blue-50 rounded-xl border border-blue-200">
+          <p class="text-[10px] font-bold text-blue-800 uppercase">Overall Net Margin</p>
+          <h4 id="cust-profit-margin" class="text-base font-extrabold text-blue-900 mt-0.5">0%</h4>
+        </div>
+        <div class="p-3 bg-amber-50 rounded-xl border border-amber-200">
+          <p class="text-[10px] font-bold text-amber-800 uppercase">RTO Status</p>
+          <h4 id="cust-rto-summary" class="text-xs font-bold text-amber-900 mt-1">₹0 Held • ₹0 Added</h4>
+        </div>
+      </div>
+
+      <!-- Orders Drilldown Table with 5-Day Window RTO Ledger -->
+      <h4 class="font-bold text-xs text-gray-700 mb-2 uppercase tracking-wider flex items-center justify-between">
+        <span>Order History & Unit Economics</span>
+        <span class="text-[10px] text-gray-400 font-normal">RTO held as expense during 5-day window; credited to profit once expired</span>
+      </h4>
+      <div class="border border-gray-200 rounded-xl overflow-hidden max-h-[340px] overflow-y-auto mb-4">
+        <table class="w-full text-left text-xs text-gray-600">
+          <thead class="bg-gray-50 text-gray-700 uppercase font-bold sticky top-0 text-[10px] tracking-wider border-b border-gray-200">
+            <tr>
+              <th class="py-2.5 px-3">Order # & Date</th>
+              <th class="py-2.5 px-3">Items & Weight</th>
+              <th class="py-2.5 px-3">Status</th>
+              <th class="py-2.5 px-3">Selling Price (₹)</th>
+              <th class="py-2.5 px-3">Shiprocket + RTO</th>
+              <th class="py-2.5 px-3">5-Day Return Window</th>
+              <th class="py-2.5 px-3 text-emerald-800 font-extrabold">Net Profit (₹)</th>
+              <th class="py-2.5 px-3 text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody id="cust-orders-table-body" class="divide-y divide-gray-100">
+            <!-- Dynamically populated -->
+          </tbody>
+        </table>
+      </div>
+
+      <div class="flex items-center justify-between pt-2 border-t border-gray-100 text-[11px] text-gray-500">
+        <span>💡 Orders beyond 5-day return window have their RTO risk provision safely converted into realized profit.</span>
+        <button onclick="closeCustomerOrdersModal()" class="px-4 py-1.5 rounded-lg border border-gray-300 hover:bg-gray-50 font-semibold">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 6. GROSS SALES & COMPLETE ORDERS DRILLDOWN MODAL -->
   <div id="modal-gross-sales" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl max-w-5xl w-full p-6 shadow-2xl relative my-8 border-t-8 border-fyn-forest">
@@ -1459,7 +1582,7 @@
       </div>
 
       <!-- Money & Numbers Breakdown Grid -->
-      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mb-5 text-center">
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 mb-5 text-center">
         <div class="p-3 bg-gray-50 rounded-xl border border-gray-200">
           <p class="text-[10px] font-bold text-gray-500 uppercase">Gross Sales</p>
           <h4 id="pnl-gross" class="text-sm sm:text-base font-extrabold text-gray-900 mt-0.5">₹0.00</h4>
@@ -1471,38 +1594,44 @@
           <span class="text-[9px] text-amber-700">~25.6% Base Cost</span>
         </div>
         <div class="p-3 bg-blue-50 rounded-xl border border-blue-200">
-          <p class="text-[10px] font-bold text-blue-800 uppercase">Logistics & Courier</p>
+          <p class="text-[10px] font-bold text-blue-800 uppercase">Shiprocket Forward</p>
           <h4 id="pnl-shipping" class="text-sm sm:text-base font-extrabold text-blue-900 mt-0.5">-₹0.00</h4>
-          <span class="text-[9px] text-blue-700">~4% Blue Dart</span>
+          <span class="text-[9px] text-blue-700">Delivery Logistics</span>
+        </div>
+        <div class="p-3 bg-orange-50 rounded-xl border border-orange-200">
+          <p class="text-[10px] font-bold text-orange-800 uppercase">RTO Held Expense</p>
+          <h4 id="pnl-rto-held" class="text-sm sm:text-base font-extrabold text-orange-900 mt-0.5">-₹0.00</h4>
+          <span class="text-[9px] text-orange-700">Pending 5-Day Window</span>
+        </div>
+        <div class="p-3 bg-teal-50 rounded-xl border border-teal-200">
+          <p class="text-[10px] font-bold text-teal-800 uppercase">RTO Released to Profit</p>
+          <h4 id="pnl-rto-released" class="text-sm sm:text-base font-extrabold text-teal-900 mt-0.5">+₹0.00</h4>
+          <span class="text-[9px] text-teal-700">> 5 Days Completed</span>
         </div>
         <div class="p-3 bg-purple-50 rounded-xl border border-purple-200">
-          <p class="text-[10px] font-bold text-purple-800 uppercase">Gateway Fee (2%)</p>
-          <h4 id="pnl-gateway" class="text-sm sm:text-base font-extrabold text-purple-900 mt-0.5">-₹0.00</h4>
-          <span class="text-[9px] text-purple-700">Razorpay / UPI</span>
-        </div>
-        <div class="p-3 bg-indigo-50 rounded-xl border border-indigo-200">
-          <p class="text-[10px] font-bold text-indigo-800 uppercase">GST Component (18%)</p>
-          <h4 id="pnl-gst" class="text-sm sm:text-base font-extrabold text-indigo-900 mt-0.5">-₹0.00</h4>
-          <span class="text-[9px] text-indigo-700">Inclusive Taxes</span>
+          <p class="text-[10px] font-bold text-purple-800 uppercase">Taxes & Gateway</p>
+          <h4 id="pnl-taxes-fees" class="text-sm sm:text-base font-extrabold text-purple-900 mt-0.5">-₹0.00</h4>
+          <span class="text-[9px] text-purple-700">GST + Gateway (2%)</span>
         </div>
         <div class="p-3 bg-emerald-100 rounded-xl border border-emerald-300">
-          <p class="text-[10px] font-bold text-emerald-900 uppercase">Net Take-Home Profit</p>
+          <p class="text-[10px] font-bold text-emerald-900 uppercase">Net Realized Profit</p>
           <h4 id="pnl-net-profit" class="text-sm sm:text-base font-extrabold text-emerald-900 mt-0.5">₹0.00</h4>
           <span id="pnl-margin-badge" class="text-[9px] font-extrabold text-emerald-800">58.4% Net Margin</span>
         </div>
       </div>
 
       <!-- Order by Order Profit Contribution Table -->
-      <h4 class="font-bold text-xs text-gray-700 mb-2 uppercase tracking-wider">Per-Order Profit Contribution Ledger</h4>
+      <h4 class="font-bold text-xs text-gray-700 mb-2 uppercase tracking-wider">Per-Order Profit Contribution & RTO Window Ledger</h4>
       <div class="border border-gray-200 rounded-xl overflow-hidden max-h-[300px] overflow-y-auto mb-4">
         <table class="w-full text-left text-xs text-gray-600">
           <thead class="bg-gray-50 text-gray-700 uppercase font-bold sticky top-0 text-[10px] tracking-wider border-b border-gray-200">
             <tr>
               <th class="py-2.5 px-3">Order #</th>
-              <th class="py-2.5 px-3">Items Sold</th>
+              <th class="py-2.5 px-3">Items & Vol. Wt</th>
               <th class="py-2.5 px-3">Selling Price (₹)</th>
-              <th class="py-2.5 px-3">Base Unit Cost (₹)</th>
-              <th class="py-2.5 px-3">Fees & Taxes (₹)</th>
+              <th class="py-2.5 px-3">COGS (₹)</th>
+              <th class="py-2.5 px-3">Shiprocket Forward (₹)</th>
+              <th class="py-2.5 px-3">RTO 5-Day Window</th>
               <th class="py-2.5 px-3 text-emerald-800 font-extrabold">Net Profit (₹)</th>
               <th class="py-2.5 px-3">Net Margin</th>
             </tr>

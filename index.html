@@ -450,59 +450,21 @@
           <img src="brand_assets/fyn_horizontal_lockup_forest_green.png" alt="FYN - Find Your North" class="h-7 sm:h-8 md:h-9 w-auto max-w-[150px] sm:max-w-[170px] object-contain transition-transform group-hover:scale-[1.02]">
         </a>
 
-        <!-- Desktop Navigation with Shop For Dropdown -->
-        <nav class="hidden lg:flex items-center space-x-2.5 xl:space-x-4 2xl:space-x-5 text-[11px] xl:text-xs font-semibold tracking-wide text-fyn-charcoal uppercase flex-shrink-0">
-          <a href="shop.html" class="nav-link hover:text-fyn-forest transition">All Drops</a>
-
-          <!-- Shop For Dropdown Menu -->
-          <div class="relative group">
-            <button 
-              type="button"
-              id="shop-for-trigger"
-              onclick="toggleShopForMenu(event)" 
-              class="nav-link flex items-center space-x-1 hover:text-fyn-forest transition text-fyn-charcoal font-semibold py-2 cursor-pointer focus:outline-none"
-              aria-haspopup="true"
-              aria-expanded="false"
-            >
-              <span>Shop For</span>
-              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-fyn-gold transition-transform duration-200 group-hover:rotate-180"></i>
-            </button>
-            <div 
-              id="shop-for-dropdown" 
-              class="absolute left-0 top-full mt-2 w-60 bg-white rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.25)] border border-gray-200 py-2.5 transition-all duration-200 z-[9999] opacity-0 invisible group-hover:opacity-100 group-hover:visible group-focus-within:opacity-100 group-focus-within:visible"
-            >
-              <a href="shop.html?audience=men" class="flex items-center px-4 py-2.5 hover:bg-fyn-sand text-fyn-charcoal hover:text-fyn-forest text-xs font-semibold space-x-3 transition">
-                <i data-lucide="user" class="w-4 h-4 text-fyn-forest"></i>
-                <span class="whitespace-nowrap">Men's Collection</span>
-              </a>
-              <a href="shop.html?audience=women" class="flex items-center px-4 py-2.5 hover:bg-fyn-sand text-fyn-charcoal hover:text-fyn-forest text-xs font-semibold space-x-3 transition">
-                <i data-lucide="sparkles" class="w-4 h-4 text-fyn-gold"></i>
-                <span class="whitespace-nowrap">Women's Collection</span>
-              </a>
-              <a href="shop.html?audience=boys" class="flex items-center px-4 py-2.5 hover:bg-fyn-sand text-fyn-charcoal hover:text-fyn-forest text-xs font-semibold space-x-3 transition">
-                <i data-lucide="compass" class="w-4 h-4 text-blue-600"></i>
-                <span class="whitespace-nowrap">Boys' Adventure</span>
-              </a>
-              <a href="shop.html?audience=girls" class="flex items-center px-4 py-2.5 hover:bg-fyn-sand text-fyn-charcoal hover:text-fyn-forest text-xs font-semibold space-x-3 transition">
-                <i data-lucide="sun" class="w-4 h-4 text-amber-500"></i>
-                <span class="whitespace-nowrap">Girls' Explorer</span>
-              </a>
-              <a href="shop.html?audience=kids" class="flex items-center px-4 py-2.5 hover:bg-fyn-sand text-fyn-charcoal hover:text-fyn-forest text-xs font-semibold space-x-3 transition border-t border-gray-100 mt-1 pt-2">
-                <i data-lucide="smile" class="w-4 h-4 text-emerald-600"></i>
-                <span class="whitespace-nowrap">Kids' Summit Gear</span>
-              </a>
-            </div>
-          </div>
-
-          <a href="shop.html?category=Apparel" class="nav-link hover:text-fyn-forest transition">Apparel</a>
-          <a href="shop.html?category=Travel+Gear" class="nav-link hover:text-fyn-forest transition">Travel Gear</a>
-          <a href="shop.html?category=Accessories" class="nav-link hover:text-fyn-forest transition">Accessories</a>
-          
-          <a href="community.html" class="hover:text-emerald-800 transition font-bold text-emerald-800 flex items-center space-x-1">
-            <span>Travel Community</span>
-            <span class="text-[9px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-full uppercase tracking-wider font-extrabold">Free</span>
+        <!-- Desktop Navigation: Clean Brand Navbar matching exact design specification -->
+        <nav class="hidden lg:flex items-center space-x-4 xl:space-x-6 2xl:space-x-7 text-xs sm:text-[13px] tracking-wide flex-shrink-0">
+          <a href="shop.html" class="text-fyn-forest font-bold hover:text-fyn-forest-light transition">All Drops</a>
+          <a href="shop.html?category=Apparel" class="text-fyn-charcoal font-semibold hover:text-fyn-forest transition">Apparel</a>
+          <a href="shop.html?category=Travel+Gear" class="text-fyn-charcoal font-semibold hover:text-fyn-forest transition">Travel Gear</a>
+          <a href="shop.html?category=Accessories" class="text-fyn-charcoal font-semibold hover:text-fyn-forest transition">Accessories</a>
+          <a href="manifesto.html#pillars" class="text-fyn-stone hover:text-fyn-forest transition font-medium uppercase tracking-wider flex items-center space-x-1">
+            <span>PILLARS</span>
+            <span class="text-xs font-bold leading-none">+</span>
           </a>
-          <a href="manifesto.html" class="hover:text-fyn-forest transition font-medium text-fyn-stone">Manifesto</a>
+          <a href="community.html" class="text-fyn-forest font-bold hover:text-emerald-700 transition flex items-center space-x-1.5 uppercase tracking-wider">
+            <span>TRAVEL COMMUNITY</span>
+            <span class="text-[9px] bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full uppercase tracking-wider font-extrabold shadow-xs">FREE</span>
+          </a>
+          <a href="manifesto.html" class="text-fyn-stone hover:text-fyn-forest transition font-medium uppercase tracking-wider">MANIFESTO</a>
         </nav>
 
         <!-- Right Action Icons -->
@@ -655,6 +617,10 @@
               <i data-lucide="sparkles" class="w-4 h-4 text-fyn-gold"></i>
               <span>Shop Current Season</span>
             </a>
+            <a href="#shop-for-section" class="fyn-btn-secondary px-5 py-3.5 rounded-full font-bold text-xs uppercase tracking-wider flex items-center space-x-2">
+              <i data-lucide="compass" class="w-4 h-4 text-fyn-forest"></i>
+              <span>Shop For ↓</span>
+            </a>
           </div>
 
         </div>
@@ -684,7 +650,7 @@
   <!-- ======================================================== -->
   <!-- 2. "SHOP FOR" AUDIENCE SECTION (Men, Women, Boys, Girls, Kids) -->
   <!-- ======================================================== -->
-  <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 border-b border-gray-200/80">
+  <section id="shop-for-section" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 border-b border-gray-200/80">
     <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-8">
       <div>
         <div class="flex items-center space-x-2 text-xs uppercase tracking-widest text-fyn-forest font-bold mb-1">

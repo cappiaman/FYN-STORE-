@@ -66,6 +66,10 @@ const DEFAULT_PRODUCTS_INR = [
     reviews_count: 142,
     badge: "Bestseller",
     weight_kg: 0.85,
+    package_length_cm: 35,
+    package_breadth_cm: 28,
+    package_height_cm: 6,
+    volumetric_weight_kg: 1.18,
     free_shipping: false,
     sizes: ["S", "M", "L", "XL", "XXL"],
     orders_count: 42,
@@ -88,6 +92,10 @@ const DEFAULT_PRODUCTS_INR = [
     reviews_count: 98,
     badge: "Essential",
     weight_kg: 0.35,
+    package_length_cm: 30,
+    package_breadth_cm: 24,
+    package_height_cm: 3,
+    volumetric_weight_kg: 0.43,
     free_shipping: false,
     sizes: ["XS", "S", "M", "L", "XL", "XXL"],
     orders_count: 36,
@@ -110,6 +118,10 @@ const DEFAULT_PRODUCTS_INR = [
     reviews_count: 76,
     badge: "Limited Drop",
     weight_kg: 0.70,
+    package_length_cm: 32,
+    package_breadth_cm: 26,
+    package_height_cm: 5,
+    volumetric_weight_kg: 0.83,
     free_shipping: false,
     sizes: ["S", "M", "L", "XL"],
     orders_count: 24,
@@ -132,6 +144,10 @@ const DEFAULT_PRODUCTS_INR = [
     reviews_count: 64,
     badge: "Flagship",
     weight_kg: 1.15,
+    package_length_cm: 45,
+    package_breadth_cm: 32,
+    package_height_cm: 12,
+    volumetric_weight_kg: 3.46,
     free_shipping: true,
     sizes: ["32 Liters / One Size"],
     orders_count: 29,
@@ -154,6 +170,10 @@ const DEFAULT_PRODUCTS_INR = [
     reviews_count: 53,
     badge: "Heavy Duty",
     weight_kg: 1.25,
+    package_length_cm: 48,
+    package_breadth_cm: 30,
+    package_height_cm: 15,
+    volumetric_weight_kg: 4.32,
     free_shipping: true,
     sizes: ["45 Liters / Standard"],
     orders_count: 21,
@@ -176,6 +196,10 @@ const DEFAULT_PRODUCTS_INR = [
     reviews_count: 88,
     badge: "Iconic",
     weight_kg: 0.20,
+    package_length_cm: 22,
+    package_breadth_cm: 18,
+    package_height_cm: 12,
+    volumetric_weight_kg: 0.95,
     free_shipping: false,
     sizes: ["Adjustable Brass Clasp"],
     orders_count: 38,
@@ -198,6 +222,10 @@ const DEFAULT_PRODUCTS_INR = [
     reviews_count: 112,
     badge: "Alpine Tested",
     weight_kg: 0.40,
+    package_length_cm: 28,
+    package_breadth_cm: 10,
+    package_height_cm: 10,
+    volumetric_weight_kg: 0.56,
     free_shipping: false,
     sizes: ["750 ml"],
     orders_count: 34,
@@ -220,6 +248,10 @@ const DEFAULT_PRODUCTS_INR = [
     reviews_count: 49,
     badge: "Wind-Engineered",
     weight_kg: 0.45,
+    package_length_cm: 32,
+    package_breadth_cm: 8,
+    package_height_cm: 8,
+    volumetric_weight_kg: 0.41,
     free_shipping: false,
     sizes: ["Compact Foldable"],
     orders_count: 18,
@@ -689,11 +721,12 @@ function renderProductsTable() {
         <td class="py-3 px-4 font-semibold text-gray-600">${p.category}</td>
         <td class="py-3 px-4 font-extrabold text-fyn-forest">${formatINR(p.price)}</td>
         
-        <!-- Shipping & Weight Rule -->
+        <!-- Shipping & Package Dimensions -->
         <td class="py-3 px-4">
-          <div class="flex flex-col space-y-1">
-            ${p.free_shipping ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 w-fit">⚡ Free Shipping</span>' : '<span class="text-[10px] text-gray-500 font-medium">Standard</span>'}
-            <span class="text-[10px] font-semibold text-gray-500">${p.weight_kg !== undefined ? p.weight_kg : 0.45} kg</span>
+          <div class="flex flex-col space-y-0.5">
+            ${p.free_shipping ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 w-fit">⚡ Free Shipping</span>' : '<span class="text-[10px] text-gray-500 font-medium">Standard Courier</span>'}
+            <span class="text-[10px] font-bold text-gray-800">${p.package_length_cm || 30}×${p.package_breadth_cm || 25}×${p.package_height_cm || 5} cm</span>
+            <span class="text-[9px] text-gray-500 font-medium">Dead: ${p.weight_kg !== undefined ? p.weight_kg : 0.45}kg • Vol: ${((p.package_length_cm || 30)*(p.package_breadth_cm || 25)*(p.package_height_cm || 5)/5000).toFixed(2)}kg</span>
           </div>
         </td>
 
@@ -774,10 +807,18 @@ function openAddProductModal() {
   document.getElementById('prod-image').value = 'brand_assets/products/fyn_sand_tee.jpg';
   document.getElementById('prod-desc').value = '';
 
+  const lenInput = document.getElementById('prod-pkg-length');
+  if (lenInput) lenInput.value = '30';
+  const brInput = document.getElementById('prod-pkg-breadth');
+  if (brInput) brInput.value = '25';
+  const htInput = document.getElementById('prod-pkg-height');
+  if (htInput) htInput.value = '5';
   const freeShipInput = document.getElementById('prod-free-shipping');
   if (freeShipInput) freeShipInput.checked = false;
   const weightInput = document.getElementById('prod-weight');
   if (weightInput) weightInput.value = '0.45';
+
+  calculateLiveShiprocketProductEstimate();
 
   document.getElementById('modal-product-form').classList.remove('hidden');
   if (window.lucide) lucide.createIcons();
@@ -803,10 +844,18 @@ function openEditProductModal(productId) {
   document.getElementById('prod-image').value = p.image_url || '';
   document.getElementById('prod-desc').value = p.description || '';
 
+  const lenInput = document.getElementById('prod-pkg-length');
+  if (lenInput) lenInput.value = p.package_length_cm || 30;
+  const brInput = document.getElementById('prod-pkg-breadth');
+  if (brInput) brInput.value = p.package_breadth_cm || 25;
+  const htInput = document.getElementById('prod-pkg-height');
+  if (htInput) htInput.value = p.package_height_cm || 5;
   const freeShipInput = document.getElementById('prod-free-shipping');
   if (freeShipInput) freeShipInput.checked = !!p.free_shipping;
   const weightInput = document.getElementById('prod-weight');
   if (weightInput) weightInput.value = p.weight_kg !== undefined ? p.weight_kg : 0.45;
+
+  calculateLiveShiprocketProductEstimate();
 
   // Set sizes checkboxes
   const sizes = Array.isArray(p.sizes) ? p.sizes : ['M', 'L'];
@@ -841,6 +890,10 @@ async function handleSaveProduct(e) {
 
   const freeShipping = document.getElementById('prod-free-shipping') ? document.getElementById('prod-free-shipping').checked : false;
   const weightKg = document.getElementById('prod-weight') ? (parseFloat(document.getElementById('prod-weight').value) || 0.45) : 0.45;
+  const lengthCm = document.getElementById('prod-pkg-length') ? (parseFloat(document.getElementById('prod-pkg-length').value) || 30) : 30;
+  const breadthCm = document.getElementById('prod-pkg-breadth') ? (parseFloat(document.getElementById('prod-pkg-breadth').value) || 25) : 25;
+  const heightCm = document.getElementById('prod-pkg-height') ? (parseFloat(document.getElementById('prod-pkg-height').value) || 5) : 5;
+  const volWeightKg = parseFloat(((lengthCm * breadthCm * heightCm) / 5000).toFixed(2));
 
   // Selected sizes
   const selectedSizes = Array.from(document.querySelectorAll('input[name="prod-size"]:checked')).map(cb => cb.value);
@@ -859,6 +912,10 @@ async function handleSaveProduct(e) {
     sizes: selectedSizes,
     free_shipping: freeShipping,
     weight_kg: weightKg,
+    package_length_cm: lengthCm,
+    package_breadth_cm: breadthCm,
+    package_height_cm: heightCm,
+    volumetric_weight_kg: volWeightKg,
     updated_at: new Date().toISOString()
   };
 
@@ -872,7 +929,7 @@ async function handleSaveProduct(e) {
         adminProducts[pIdx] = { ...adminProducts[pIdx], ...payload };
         localStorage.setItem('fyn_products_cache', JSON.stringify(adminProducts));
       }
-      alert(`Product "${name}" updated successfully!`);
+      alert(`Product "${name}" updated successfully! Package: ${lengthCm}×${breadthCm}×${heightCm} cm (${volWeightKg} kg vol).`);
     } else {
       payload.slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Math.floor(Math.random() * 1000);
       payload.rating = 5.0;
@@ -880,7 +937,7 @@ async function handleSaveProduct(e) {
       if (supabaseClient) {
         await supabaseClient.from('fyn_products').insert([payload]);
       }
-      alert(`Product "${name}" published!`);
+      alert(`Product "${name}" published! Package: ${lengthCm}×${breadthCm}×${heightCm} cm (${volWeightKg} kg vol).`);
     }
 
     closeProductModal();
@@ -1140,13 +1197,8 @@ function renderCustomersTable() {
       const orderGross = parseFloat(o.total_amount || 0);
       revenueMap[email] = (revenueMap[email] || 0) + orderGross;
       
-      // Calculate unit economics profit: Gross - COGS (25.6%) - Courier (149) - Gateway Fee (2%) - GST (18%)
-      const cogs = orderGross * 0.256;
-      const courier = 149.00;
-      const gatewayFee = orderGross * 0.02;
-      const gstComponent = (orderGross * 0.18) / 1.18;
-      const orderNetProfit = Math.max(0, orderGross - (cogs + courier + gatewayFee + gstComponent));
-      profitMap[email] = (profitMap[email] || 0) + orderNetProfit;
+      const econ = calculateOrderUnitEconomics(o);
+      profitMap[email] = (profitMap[email] || 0) + econ.netProfit;
     }
   });
 
@@ -1425,7 +1477,7 @@ async function handleSendCustomerOffer(e) {
   }
 }
 
-// 4.3 VIEW CUSTOMER ORDERS & PROFIT DRILLDOWN
+// 4.3 VIEW CUSTOMER ORDERS & PROFIT DRILLDOWN (WITH 5-DAY RTO LEDGER)
 function viewCustomerOrdersModal(email, name) {
   const modal = document.getElementById('modal-customer-orders');
   if (!modal) return;
@@ -1439,23 +1491,23 @@ function viewCustomerOrdersModal(email, name) {
 
   let totalGross = 0;
   let totalNetProfit = 0;
+  let totalRtoHeld = 0;
+  let totalRtoReleased = 0;
 
   const ordersTbody = document.getElementById('cust-orders-table-body');
   if (customerOrders.length === 0) {
-    ordersTbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-gray-400">No orders recorded for this account yet.</td></tr>`;
+    ordersTbody.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-gray-400">No orders recorded for this account yet.</td></tr>`;
   } else {
     ordersTbody.innerHTML = customerOrders.map(o => {
-      const gross = parseFloat(o.total_amount || 0);
       const isCounted = o.status !== 'Rejected' && o.status !== 'Cancelled';
-      if (isCounted) totalGross += gross;
+      const econ = calculateOrderUnitEconomics(o);
 
-      // Economics per order
-      const cogs = gross * 0.256;
-      const courier = 149.00;
-      const gatewayFee = gross * 0.02;
-      const gst = (gross * 0.18) / 1.18;
-      const netProfit = isCounted ? Math.max(0, gross - (cogs + courier + gatewayFee + gst)) : 0;
-      if (isCounted) totalNetProfit += netProfit;
+      if (isCounted) {
+        totalGross += econ.gross;
+        totalNetProfit += econ.netProfit;
+        totalRtoHeld += econ.rtoExpenseDeducted;
+        totalRtoReleased += econ.rtoAddedToProfit;
+      }
 
       const itemsSummary = (o.items && Array.isArray(o.items))
         ? o.items.map(i => `${i.name || 'Drop'} (×${i.quantity || 1})`).join(', ')
@@ -1469,7 +1521,7 @@ function viewCustomerOrdersModal(email, name) {
           </td>
           <td class="py-2.5 px-3">
             <p class="font-medium text-gray-800 line-clamp-1 text-xs" title="${itemsSummary}">${itemsSummary}</p>
-            <span class="text-[10px] text-gray-400 font-mono">${o.payment_method || 'UPI / Online'}</span>
+            <span class="text-[10px] text-gray-400 font-mono">Chargeable: ${econ.chargeableWeightKg} kg</span>
           </td>
           <td class="py-2.5 px-3">
             <span class="px-2 py-0.5 rounded text-[10px] font-bold ${
@@ -1481,12 +1533,28 @@ function viewCustomerOrdersModal(email, name) {
             </span>
           </td>
           <td class="py-2.5 px-3 font-bold text-gray-900 text-xs">
-            ${formatINR(gross)}
+            ${formatINR(econ.gross)}
+          </td>
+          <td class="py-2.5 px-3 text-xs">
+            <span class="text-blue-900 font-bold block">Fwd: ${formatINR(econ.forwardCourier)}</span>
+            <span class="text-[10px] text-amber-800">RTO: ${formatINR(econ.rtoFee)}</span>
           </td>
           <td class="py-2.5 px-3">
-            <span class="font-extrabold text-emerald-800 text-xs bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-              +${formatINR(netProfit)}
+            ${econ.returnWindowActive ? `
+              <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200" title="RTO is counted as expense during the 5-day return window">
+                ⏳ ${econ.returnDaysRemaining}d window • -${formatINR(econ.rtoExpenseDeducted)} RTO
+              </span>
+            ` : `
+              <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200" title="Order successfully executed beyond 5-day return window. RTO provision added to profit!">
+                ✅ Executed (>5d) • +${formatINR(econ.rtoAddedToProfit)} in profit
+              </span>
+            `}
+          </td>
+          <td class="py-2.5 px-3">
+            <span class="font-extrabold text-emerald-800 text-xs bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 inline-block">
+              +${formatINR(econ.netProfit)}
             </span>
+            <span class="text-[9px] text-emerald-600 font-semibold block mt-0.5">${econ.marginPercent}% margin</span>
           </td>
           <td class="py-2.5 px-3 text-right">
             <button 
@@ -1504,8 +1572,17 @@ function viewCustomerOrdersModal(email, name) {
   document.getElementById('cust-total-gross').innerText = formatINR(totalGross);
   document.getElementById('cust-total-net-profit').innerText = formatINR(totalNetProfit);
   document.getElementById('cust-profit-margin').innerText = totalGross > 0 ? `${((totalNetProfit / totalGross) * 100).toFixed(1)}% Net Margin` : '0% Margin';
+  const rtoSumEl = document.getElementById('cust-rto-summary');
+  if (rtoSumEl) rtoSumEl.innerText = `${formatINR(totalRtoHeld)} Held • ${formatINR(totalRtoReleased)} in Profit`;
 
   modal.classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
+}
+
+function closeCustomerOrdersModal() {
+  const modal = document.getElementById('modal-customer-orders');
+  if (modal) modal.classList.add('hidden');
+}
   if (window.lucide) lucide.createIcons();
 }
 
@@ -2160,40 +2237,78 @@ function renderProfitOrdersTable() {
 
   const validOrders = adminOrders.filter(o => o.status !== 'Rejected' && o.status !== 'Cancelled');
   if (validOrders.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-gray-400">No active orders contributing to profit.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-gray-400">No active orders contributing to profit.</td></tr>`;
     return;
   }
 
+  let sumGross = 0;
+  let sumCogs = 0;
+  let sumShipping = 0;
+  let sumRtoHeld = 0;
+  let sumRtoReleased = 0;
+  let sumTaxesFees = 0;
+  let sumNetProfit = 0;
+
   tbody.innerHTML = validOrders.map(order => {
-    const gross = parseFloat(order.total_amount || 0);
-    const cogs = gross * 0.256;
-    const shipping = 140;
-    const gateway = gross * 0.02;
-    const gst = gross * 0.10;
-    const feesAndTaxes = shipping + gateway + gst;
-    const netProfit = gross * 0.584;
-    const margin = gross > 0 ? '58.4%' : '0%';
+    const econ = calculateOrderUnitEconomics(order);
+    sumGross += econ.gross;
+    sumCogs += econ.cogs;
+    sumShipping += econ.forwardCourier;
+    sumRtoHeld += econ.rtoExpenseDeducted;
+    sumRtoReleased += econ.rtoAddedToProfit;
+    sumTaxesFees += (econ.gatewayFee + econ.gst);
+    sumNetProfit += econ.netProfit;
 
     const itemsSummary = Array.isArray(order.items) 
       ? order.items.map(i => `${i.quantity}x ${i.name}`).join(', ')
-      : 'Item';
+      : (order.item_name || 'Standard Drop Item');
 
     return `
       <tr class="hover:bg-gray-50 transition">
         <td class="py-2.5 px-3 font-mono font-bold text-fyn-forest text-xs">${order.order_number}</td>
-        <td class="py-2.5 px-3 max-w-[180px] truncate" title="${itemsSummary}">
-          <span class="text-gray-800 text-xs font-medium">${itemsSummary}</span>
+        <td class="py-2.5 px-3 max-w-[170px] truncate" title="${itemsSummary}">
+          <span class="text-gray-800 text-xs font-medium block truncate">${itemsSummary}</span>
+          <span class="text-[10px] text-gray-400">Chargeable: ${econ.chargeableWeightKg} kg</span>
         </td>
-        <td class="py-2.5 px-3 font-bold text-gray-900">${formatINR(gross)}</td>
-        <td class="py-2.5 px-3 text-amber-800 font-semibold">${formatINR(cogs)}</td>
-        <td class="py-2.5 px-3 text-purple-800 font-semibold">${formatINR(feesAndTaxes)}</td>
-        <td class="py-2.5 px-3 text-emerald-800 font-extrabold text-xs">${formatINR(netProfit)}</td>
+        <td class="py-2.5 px-3 font-bold text-gray-900">${formatINR(econ.gross)}</td>
+        <td class="py-2.5 px-3 text-amber-800 font-semibold">${formatINR(econ.cogs)}</td>
+        <td class="py-2.5 px-3 text-blue-800 font-semibold">${formatINR(econ.forwardCourier)}</td>
         <td class="py-2.5 px-3">
-          <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">${margin}</span>
+          ${econ.returnWindowActive ? `
+            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200" title="Order placed within 5 days. RTO charge held as an active risk expense.">
+              ⏳ ${econ.returnDaysRemaining}d window • -${formatINR(econ.rtoExpenseDeducted)} RTO
+            </span>
+          ` : `
+            <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200" title="5-day return window passed safely. RTO provision added to profit!">
+              ✅ Done (>5d) • +${formatINR(econ.rtoAddedToProfit)} in profit
+            </span>
+          `}
+        </td>
+        <td class="py-2.5 px-3 text-emerald-800 font-extrabold text-xs">${formatINR(econ.netProfit)}</td>
+        <td class="py-2.5 px-3">
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">${econ.marginPercent}%</span>
         </td>
       </tr>
     `;
   }).join('');
+
+  // Update top metrics in P&L modal
+  const grossEl = document.getElementById('pnl-gross');
+  if (grossEl) grossEl.innerText = formatINR(sumGross);
+  const cogsEl = document.getElementById('pnl-cogs');
+  if (cogsEl) cogsEl.innerText = `-${formatINR(sumCogs)}`;
+  const shipEl = document.getElementById('pnl-shipping');
+  if (shipEl) shipEl.innerText = `-${formatINR(sumShipping)}`;
+  const rtoHeldEl = document.getElementById('pnl-rto-held');
+  if (rtoHeldEl) rtoHeldEl.innerText = `-${formatINR(sumRtoHeld)}`;
+  const rtoRelEl = document.getElementById('pnl-rto-released');
+  if (rtoRelEl) rtoRelEl.innerText = `+${formatINR(sumRtoReleased)}`;
+  const taxesEl = document.getElementById('pnl-taxes-fees');
+  if (taxesEl) taxesEl.innerText = `-${formatINR(sumTaxesFees)}`;
+  const netEl = document.getElementById('pnl-net-profit');
+  if (netEl) netEl.innerText = formatINR(sumNetProfit);
+  const marginBadge = document.getElementById('pnl-margin-badge');
+  if (marginBadge) marginBadge.innerText = sumGross > 0 ? `${((sumNetProfit / sumGross) * 100).toFixed(1)}% Net Margin` : '0% Margin';
 }
 
 // --- AVAILABLE STOCK & DEMAND MATRIX DRILLDOWN ---
@@ -2621,19 +2736,36 @@ function exportFinancialsCSV() {
   document.body.removeChild(link);
 }
 
-// Shiprocket Rate Estimation Calculator based on Zone, Mode, and Parcel Weight
-function calculateShiprocketEstimatedFee(order, mode = 'air') {
+// Shiprocket Rate & RTO Estimation Calculator based on Zone, Mode, Dead & Volumetric Weight
+function calculateShiprocketEstimatedFee(order, mode = 'air', overrideWeightKg = null) {
   const pincode = (order.shipping_address || '').match(/\b\d{6}\b/) ? (order.shipping_address.match(/\b\d{6}\b/)[0]) : (order.pincode || '560001');
   const city = (order.city || '').toLowerCase();
-  const itemCount = (order.items && Array.isArray(order.items)) ? order.items.reduce((sum, i) => sum + (i.quantity || 1), 0) : 1;
-  const weightKg = Math.max(0.5, itemCount * 0.45); // Approx 0.45kg per streetwear drop
+  
+  let deadWeightKg = 0;
+  let volumetricWeightKg = 0;
 
-  // Zone classification:
-  // Zone A: Within City (Bengaluru)
-  // Zone B: Regional (Karnataka, Tamil Nadu, Andhra, Kerala)
-  // Zone C: Metro to Metro (Mumbai, Delhi, Kolkata, Hyderabad, Chennai)
-  // Zone D: Rest of India
-  // Zone E: Special / High Altitude / North East / J&K
+  if (overrideWeightKg !== null && overrideWeightKg !== undefined) {
+    deadWeightKg = overrideWeightKg;
+    volumetricWeightKg = overrideWeightKg;
+  } else if (order.items && Array.isArray(order.items) && order.items.length > 0) {
+    order.items.forEach(item => {
+      const qty = item.quantity || 1;
+      const deadW = Number(item.weight_kg !== undefined ? item.weight_kg : 0.45);
+      const prodInCatalog = adminProducts.find(p => p.id === item.id);
+      const l = Number(prodInCatalog?.package_length_cm || item.package_length_cm || 30);
+      const b = Number(prodInCatalog?.package_breadth_cm || item.package_breadth_cm || 25);
+      const h = Number(prodInCatalog?.package_height_cm || item.package_height_cm || 5);
+      const volW = (l * b * h) / 5000;
+      deadWeightKg += deadW * qty;
+      volumetricWeightKg += volW * qty;
+    });
+  } else {
+    deadWeightKg = 0.45;
+    volumetricWeightKg = (30 * 25 * 5) / 5000;
+  }
+
+  const chargeableWeightKg = Math.max(0.5, Math.max(deadWeightKg, volumetricWeightKg));
+
   let baseRate = 42.0; // Surface base 0.5kg
   let perAdd500g = 35.0;
 
@@ -2651,16 +2783,151 @@ function calculateShiprocketEstimatedFee(order, mode = 'air') {
     baseRate = mode === 'air' ? 115.0 : 85.0;
   }
 
-  const addSlots = Math.max(0, Math.ceil((weightKg - 0.5) / 0.5));
-  const estimatedShipping = baseRate + (addSlots * perAdd500g);
-  const fuelSurchargeAndGST = estimatedShipping * 0.18; // 18% GST on logistics
+  const addSlots = Math.max(0, Math.ceil((chargeableWeightKg - 0.5) / 0.5));
+  const forwardFreight = baseRate + (addSlots * perAdd500g);
+  const forwardTotalWithTax = Math.round(forwardFreight * 1.18); // 18% GST
+
+  // RTO (Return to Origin) Courier Risk Charge:
+  // Courier charges base return freight (~90% of forward base rate + 18% GST)
+  const rtoBase = baseRate * 0.90 + (addSlots * perAdd500g * 0.75);
+  const rtoFeeWithTax = Math.round(rtoBase * 1.18);
+  const totalExecutionWithRTO = forwardTotalWithTax + rtoFeeWithTax;
 
   return {
-    base: Math.round(estimatedShipping),
-    totalWithTax: Math.round(estimatedShipping + fuelSurchargeAndGST),
-    weightKg: weightKg.toFixed(2),
+    forwardBase: Math.round(forwardFreight),
+    totalWithTax: forwardTotalWithTax,
+    rtoFeeWithTax: rtoFeeWithTax,
+    totalExecutionWithRTO: totalExecutionWithRTO,
+    deadWeightKg: deadWeightKg.toFixed(2),
+    volumetricWeightKg: volumetricWeightKg.toFixed(2),
+    chargeableWeightKg: chargeableWeightKg.toFixed(2),
     courierName: mode === 'air' ? 'Blue Dart / Delhivery Air' : 'Delhivery / Shadowfax Surface'
   };
+}
+
+// Unit Economics Calculator with 5-Day Return Window & RTO Reserve Policy
+function calculateOrderUnitEconomics(order) {
+  const gross = parseFloat(order.total_amount || 0);
+  const isCancelled = order.status === 'Cancelled' || order.status === 'Rejected';
+  
+  if (isCancelled || gross === 0) {
+    return {
+      gross: 0,
+      cogs: 0,
+      forwardCourier: 0,
+      rtoFee: 0,
+      rtoExpenseDeducted: 0,
+      rtoAddedToProfit: 0,
+      gatewayFee: 0,
+      gst: 0,
+      netProfit: 0,
+      marginPercent: '0.0',
+      returnWindowActive: false,
+      returnDaysRemaining: 0,
+      chargeableWeightKg: '0.50',
+      isSuccessBeyond5Days: false
+    };
+  }
+
+  // Calculate chargeable weight based on item dead weight and volumetric dimensions
+  const shiprocketEstimate = calculateShiprocketEstimatedFee(order, 'air');
+  const forwardCourier = shiprocketEstimate.totalWithTax;
+  const rtoFee = shiprocketEstimate.rtoFeeWithTax;
+
+  // COGS, Gateway & GST
+  const cogs = gross * 0.256;
+  const gatewayFee = gross * 0.02;
+  const gst = (gross * 0.18) / 1.18;
+
+  // 5-Day Return Window Check:
+  // RTO charge is counted as expense during the 5-day return window.
+  // When the 5-day return window finishes safely, the RTO reserve is released and added to profit.
+  const orderTime = new Date(order.created_at || Date.now()).getTime();
+  const ageInDays = (Date.now() - orderTime) / (1000 * 60 * 60 * 24);
+  const returnWindowActive = ageInDays < 5;
+  const returnDaysRemaining = returnWindowActive ? Math.ceil(5 - ageInDays) : 0;
+  const isSuccessBeyond5Days = !returnWindowActive;
+
+  let rtoExpenseDeducted = 0;
+  let rtoAddedToProfit = 0;
+
+  if (returnWindowActive) {
+    // Within 5 days return window: RTO is held as an active expense
+    rtoExpenseDeducted = rtoFee;
+    rtoAddedToProfit = 0;
+  } else {
+    // 5-day return window has finished safely: RTO is converted into realized profit!
+    rtoExpenseDeducted = 0;
+    rtoAddedToProfit = rtoFee;
+  }
+
+  const netProfit = Math.max(0, gross - (cogs + forwardCourier + gatewayFee + gst + rtoExpenseDeducted));
+  const marginPercent = gross > 0 ? (netProfit / gross) * 100 : 0;
+
+  return {
+    gross,
+    cogs,
+    forwardCourier,
+    rtoFee,
+    rtoExpenseDeducted,
+    rtoAddedToProfit,
+    gatewayFee,
+    gst,
+    netProfit,
+    marginPercent: marginPercent.toFixed(1),
+    returnWindowActive,
+    returnDaysRemaining,
+    ageInDays: ageInDays.toFixed(1),
+    chargeableWeightKg: shiprocketEstimate.chargeableWeightKg,
+    volumetricWeightKg: shiprocketEstimate.volumetricWeightKg,
+    deadWeightKg: shiprocketEstimate.deadWeightKg,
+    isSuccessBeyond5Days
+  };
+}
+
+// Live Package Dimensions & Weight Estimator for the Product Add/Edit Modal
+function calculateLiveShiprocketProductEstimate() {
+  const lInput = document.getElementById('prod-pkg-length');
+  const bInput = document.getElementById('prod-pkg-breadth');
+  const hInput = document.getElementById('prod-pkg-height');
+  const wInput = document.getElementById('prod-weight');
+
+  const l = lInput ? (parseFloat(lInput.value) || 30) : 30;
+  const b = bInput ? (parseFloat(bInput.value) || 25) : 25;
+  const h = hInput ? (parseFloat(hInput.value) || 5) : 5;
+  const deadW = wInput ? (parseFloat(wInput.value) || 0.45) : 0.45;
+
+  const volW = (l * b * h) / 5000;
+  const chargeableW = Math.max(0.5, Math.max(deadW, volW));
+
+  // Shiprocket Air Express pan-India average
+  const baseRate = 68.0;
+  const perAdd500g = 48.0;
+  const addSlots = Math.max(0, Math.ceil((chargeableW - 0.5) / 0.5));
+  const forwardFreight = Math.round((baseRate + (addSlots * perAdd500g)) * 1.18);
+  const rtoFee = Math.round((baseRate * 0.90 + (addSlots * perAdd500g * 0.75)) * 1.18);
+  const totalExecution = forwardFreight + rtoFee;
+
+  const volEl = document.getElementById('prod-est-vol-weight');
+  if (volEl) volEl.innerText = `${volW.toFixed(2)} kg`;
+
+  const charEl = document.getElementById('prod-est-chargeable-wt');
+  if (charEl) charEl.innerText = `${chargeableW.toFixed(2)} kg`;
+
+  const typeEl = document.getElementById('prod-est-wt-type');
+  if (typeEl) {
+    typeEl.innerText = volW >= deadW ? 'Volumetric applied' : 'Dead weight applied';
+    typeEl.className = volW >= deadW ? 'text-[9px] text-purple-600 block font-semibold' : 'text-[9px] text-blue-600 block font-semibold';
+  }
+
+  const fwdEl = document.getElementById('prod-est-forward-fee');
+  if (fwdEl) fwdEl.innerText = `₹${forwardFreight}.00`;
+
+  const rtoEl = document.getElementById('prod-est-rto-fee');
+  if (rtoEl) rtoEl.innerText = `₹${rtoFee}.00`;
+
+  const totEl = document.getElementById('prod-est-total-execution');
+  if (totEl) totEl.innerText = `₹${totalExecution}.00`;
 }
 
 function saveShiprocketConfig() {
@@ -2800,15 +3067,16 @@ function renderShiprocketOrders() {
           <span class="text-[10px] text-gray-500 font-mono">${o.shipping_address || 'Pincode: 560001'}</span>
         </td>
         <td class="py-3 px-3">
-          <span class="font-medium text-gray-700 block text-xs">Parcel: ${est.weightKg} kg</span>
-          <span class="text-[10px] text-gray-400">${(o.items && o.items.length) || 1} Item(s)</span>
+          <span class="font-bold text-gray-800 block text-xs">Chargeable: ${est.chargeableWeightKg} kg</span>
+          <span class="text-[10px] text-gray-500 font-mono">Dead: ${est.deadWeightKg}kg • Vol: ${est.volumetricWeightKg}kg</span>
         </td>
         <td class="py-3 px-3">
           <div class="flex flex-col">
-            <span class="font-extrabold text-blue-900 text-xs bg-blue-50 px-2 py-0.5 rounded border border-blue-200 inline-block">
-              ₹${est.totalWithTax} est.
+            <span class="font-extrabold text-blue-900 text-xs bg-blue-50 px-2 py-0.5 rounded border border-blue-200 inline-block w-fit">
+              ₹${est.totalWithTax} Forward Delivery
             </span>
-            <span class="text-[9px] text-blue-600 font-medium mt-0.5">${est.courierName}</span>
+            <span class="text-[10px] text-amber-800 font-bold mt-0.5">+ ₹${est.rtoFeeWithTax} RTO Reserve</span>
+            <span class="text-[9px] text-gray-500 font-medium mt-0.5">Total Execution: ₹${est.totalExecutionWithRTO} (${est.courierName})</span>
           </div>
         </td>
         <td class="py-3 px-3 text-right">

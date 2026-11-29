@@ -308,12 +308,30 @@
     let currentSearchTerm = '';
     let currentViewMode = 'pipeline';
 
-    // Shiprocket Calculator Logic
+    // Shiprocket Calculator Logic (Forward Freight, Volumetric Matrix & RTO Risk Reserve)
     function calculateShiprocketRate(order) {
       const city = (order.city || '').toLowerCase();
       const pincode = (order.shipping_address || '').match(/\b\d{6}\b/) ? (order.shipping_address.match(/\b\d{6}\b/)[0]) : (order.pincode || '560001');
-      const itemCount = (order.items && Array.isArray(order.items)) ? order.items.reduce((sum, i) => sum + (i.quantity || 1), 0) : 1;
-      const weightKg = Math.max(0.5, itemCount * 0.45);
+      
+      let deadWeightKg = 0;
+      let volWeightKg = 0;
+
+      if (order.items && Array.isArray(order.items) && order.items.length > 0) {
+        order.items.forEach(i => {
+          const qty = i.quantity || 1;
+          const w = Number(i.weight_kg !== undefined ? i.weight_kg : 0.45);
+          const l = Number(i.package_length_cm || 30);
+          const b = Number(i.package_breadth_cm || 25);
+          const h = Number(i.package_height_cm || 5);
+          deadWeightKg += w * qty;
+          volWeightKg += ((l * b * h) / 5000) * qty;
+        });
+      } else {
+        deadWeightKg = 0.45;
+        volWeightKg = 0.75;
+      }
+
+      const chargeableWeightKg = Math.max(0.5, Math.max(deadWeightKg, volWeightKg));
 
       let baseRate = 68.0; // Air Express base 0.5kg
       let perAdd500g = 48.0;
@@ -326,9 +344,28 @@
         baseRate = 115.0;
       }
 
-      const addSlots = Math.max(0, Math.ceil((weightKg - 0.5) / 0.5));
-      const total = Math.round((baseRate + (addSlots * perAdd500g)) * 1.18);
-      return { total, weightKg: weightKg.toFixed(2) };
+      const addSlots = Math.max(0, Math.ceil((chargeableWeightKg - 0.5) / 0.5));
+      const forwardFreight = Math.round((baseRate + (addSlots * perAdd500g)) * 1.18);
+      const rtoFee = Math.round((baseRate * 0.90 + (addSlots * perAdd500g * 0.75)) * 1.18);
+      const totalExecution = forwardFreight + rtoFee;
+
+      // 5-Day Return Window Check
+      const orderTime = new Date(order.created_at || Date.now()).getTime();
+      const ageInDays = (Date.now() - orderTime) / (1000 * 60 * 60 * 24);
+      const returnWindowActive = ageInDays < 5;
+      const returnDaysRemaining = returnWindowActive ? Math.ceil(5 - ageInDays) : 0;
+
+      return {
+        total: forwardFreight,
+        forwardFreight,
+        rtoFee,
+        totalExecution,
+        weightKg: chargeableWeightKg.toFixed(2),
+        deadWeightKg: deadWeightKg.toFixed(2),
+        volWeightKg: volWeightKg.toFixed(2),
+        returnWindowActive,
+        returnDaysRemaining
+      };
     }
 
     function formatINR(val) {
@@ -453,9 +490,23 @@
               ${items}
             </div>
 
-            <div class="flex items-center justify-between text-[10px] text-blue-700 bg-blue-50 px-2 py-1 rounded font-semibold border border-blue-100">
-              <span>Shiprocket Est:</span>
-              <span class="font-mono font-bold">₹${est.total} (${est.weightKg} kg)</span>
+            <div class="p-2 bg-blue-50/70 rounded-lg text-[10px] space-y-1 border border-blue-100">
+              <div class="flex items-center justify-between text-blue-900 font-bold">
+                <span>Shiprocket Forward:</span>
+                <span>₹${est.forwardFreight} (${est.weightKg} kg)</span>
+              </div>
+              <div class="flex items-center justify-between text-amber-800 font-semibold text-[10px]">
+                <span>RTO Risk Reserve:</span>
+                <span>+₹${est.rtoFee}</span>
+              </div>
+              <div class="flex items-center justify-between pt-1 border-t border-blue-100 text-[9px]">
+                <span class="text-gray-500">Return Window:</span>
+                ${est.returnWindowActive ? `
+                  <span class="font-bold text-amber-800">⏳ Active (${est.returnDaysRemaining}d left)</span>
+                ` : `
+                  <span class="font-bold text-emerald-800">✅ Closed (>5d)</span>
+                `}
+              </div>
             </div>
 
             ${o.tracking_number ? `
@@ -531,9 +582,17 @@
               ${formatINR(o.total_amount)}
             </td>
             <td class="py-3 px-4">
-              <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-900 font-bold text-xs border border-blue-200">
-                ₹${est.total}
-              </span>
+              <div class="flex flex-col space-y-0.5">
+                <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-900 font-bold text-xs border border-blue-200 w-fit">
+                  ₹${est.forwardFreight} Fwd
+                </span>
+                <span class="text-[10px] text-amber-800 font-semibold">+₹${est.rtoFee} RTO reserve</span>
+                ${est.returnWindowActive ? `
+                  <span class="text-[9px] text-amber-700 font-medium">⏳ Window: ${est.returnDaysRemaining}d left</span>
+                ` : `
+                  <span class="text-[9px] text-emerald-700 font-bold">✅ Closed (>5d)</span>
+                `}
+              </div>
             </td>
             <td class="py-3 px-4">
               <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
@@ -590,7 +649,7 @@
       document.getElementById('dispatch-modal-subtitle').innerText = `Order #${order.order_number} • Destination: ${order.city || 'India'}`;
 
       const est = calculateShiprocketRate(order);
-      document.getElementById('dispatch-est-fee').innerText = `₹${est.total}`;
+      document.getElementById('dispatch-est-fee').innerText = `₹${est.forwardFreight} Forward (+ ₹${est.rtoFee} RTO reserve)`;
       generateNewAwb();
 
       document.getElementById('modal-fulfill-dispatch').classList.remove('hidden');
