@@ -531,7 +531,7 @@ function renderOrdersTable() {
             <span class="text-[10px] text-red-600 font-bold italic px-1">Cancelled</span>
           `}
 
-          ${(order.status === 'Pending Verification' || order.payment_status === 'Failed / Invalid UTR' || order.payment_status !== 'Paid') ? `
+          ${order.status !== 'Cancelled' ? `
             <button 
               onclick="notifyWrongUtrWhatsApp('${order.id}')"
               class="px-2 py-1 rounded bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-[11px] shadow-sm transition inline-flex items-center space-x-1"

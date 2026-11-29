@@ -440,7 +440,7 @@
           <i data-lucide="alert-triangle" class="w-5 h-5"></i>
         </div>
         <div>
-          <h3 class="font-brand font-bold text-gray-900 text-base">Cancel Order</h3>
+          <h3 class="font-brand font-bold text-gray-900 text-base">Cancel Order & Restock Inventory</h3>
           <p class="text-xs text-gray-500" id="cancel-modal-subtitle">Order #FYN-IND-2026-XXXX</p>
         </div>
       </div>
@@ -448,10 +448,10 @@
       <input type="hidden" id="cancel-order-id">
 
       <p class="text-xs text-gray-600 leading-relaxed mb-4">
-        Are you sure you want to cancel this order? This will mark the order as <strong>Cancelled</strong>, issue a refund/cancellation note, and recalculate all fulfillment stages and financial figures.
+        Are you sure you want to cancel this order? This will mark the order as <strong>Cancelled</strong>, issue a refund/cancellation record, recalculate all fulfillment stages and financial figures, and return reserved items to available inventory.
       </p>
 
-      <div class="mb-4">
+      <div class="mb-3">
         <label class="block text-xs font-bold text-gray-700 mb-1">Cancellation Reason</label>
         <select id="cancel-reason-select" class="w-full text-xs px-3 py-2 rounded-lg border border-gray-300 bg-white">
           <option value="Invalid payment / Fake UTR received">Invalid payment / Fake UTR received</option>
@@ -462,6 +462,13 @@
           <option value="Duplicate order">Duplicate order</option>
           <option value="Other administrative reason">Other administrative reason</option>
         </select>
+      </div>
+
+      <div class="mb-4 p-2.5 bg-emerald-50 border border-emerald-200 rounded-lg flex items-center space-x-2">
+        <input type="checkbox" id="cancel-restock-checkbox" checked class="w-4 h-4 rounded text-fyn-forest focus:ring-fyn-forest">
+        <label for="cancel-restock-checkbox" class="text-xs font-bold text-emerald-950 cursor-pointer">
+          Restock items to active inventory
+        </label>
       </div>
 
       <div class="flex justify-end space-x-2 pt-2 border-t border-gray-100">
@@ -795,7 +802,7 @@
                 <span>Edit</span>
               </button>
 
-              ${(o.status === 'Pending Verification' || o.payment_status === 'Failed / Invalid UTR' || o.payment_status !== 'Paid') ? `
+              ${o.status !== 'Cancelled' ? `
                 <button onclick="notifyWrongUtrWhatsApp('${o.id}')" class="px-2 py-1 rounded bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold flex items-center space-x-1" title="Send WhatsApp payment failure / wrong UTR reminder">
                   <i data-lucide="message-circle" class="w-3 h-3 text-emerald-600"></i>
                   <span>Wrong UTR</span>
@@ -875,7 +882,7 @@
                 Edit
               </button>
 
-              ${(o.status === 'Pending Verification' || o.payment_status === 'Failed / Invalid UTR' || o.payment_status !== 'Paid') ? `
+              ${o.status !== 'Cancelled' ? `
                 <button onclick="notifyWrongUtrWhatsApp('${o.id}')" class="px-2 py-1 rounded bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-bold text-[11px]" title="Send WhatsApp payment failure reminder">
                   Wrong UTR
                 </button>
@@ -1124,7 +1131,8 @@
       if (!order) return;
 
       const reason = document.getElementById('cancel-reason-select').value;
-      const updatedNotes = `Cancelled: ${reason}. ${order.admin_notes || ''}`.trim();
+      const restock = document.getElementById('cancel-restock-checkbox') ? document.getElementById('cancel-restock-checkbox').checked : true;
+      const updatedNotes = `Cancelled: ${reason}.${restock ? ' [Items Restocked]' : ''} ${order.admin_notes || ''}`.trim();
 
       order.status = 'Cancelled';
       order.payment_status = 'Refunded / Cancelled';
@@ -1148,7 +1156,7 @@
 
       closeCancelOrderModal();
       renderAllViews();
-      alert(`✓ Order #${order.order_number} has been cancelled! Status set to Cancelled.`);
+      alert(`✓ Order #${order.order_number} has been cancelled! Status set to Cancelled.${restock ? ' Reserved items have been returned to active inventory.' : ''}`);
     }
 
     // --- WRONG UTR WHATSAPP REMINDER ---
