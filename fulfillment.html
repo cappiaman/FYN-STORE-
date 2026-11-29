@@ -18,7 +18,7 @@
   <!-- Supabase JS Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Shiprocket Engine -->
-  <script src="shiprocket.js?v=20261130_6"></script>
+  <script src="shiprocket.js?v=20261130_7"></script>
 
   <script>
     tailwind.config = {
@@ -1048,7 +1048,7 @@
       document.getElementById('dispatch-customer-email').value = order.customer_email || '';
       document.getElementById('dispatch-customer-name').value = order.customer_name || 'Explorer';
       document.getElementById('dispatch-modal-subtitle').innerText = `Order #${order.order_number} • Destination: ${order.city || 'India'}`;
-      document.getElementById('dispatch-awb').value = order.tracking_number || '';
+      document.getElementById('dispatch-awb').value = '';
 
       let pincode = order.postal_code || '';
       if (!pincode && order.shipping_address) {
