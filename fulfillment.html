@@ -333,15 +333,19 @@
 
       const chargeableWeightKg = Math.max(0.5, Math.max(deadWeightKg, volWeightKg));
 
-      let baseRate = 68.0; // Air Express base 0.5kg
-      let perAdd500g = 48.0;
+      const isExpressAir = (order.shipping_speed && order.shipping_speed.toLowerCase().includes('express')) ||
+                           (order.carrier && order.carrier.toLowerCase().includes('air'));
+      const mode = isExpressAir ? 'air' : 'surface';
+
+      let baseRate = isExpressAir ? 68.0 : 42.0;
+      let perAdd500g = isExpressAir ? 48.0 : 35.0;
 
       if (city.includes('bengaluru') || city.includes('bangalore')) {
-        baseRate = 45.0;
+        baseRate = isExpressAir ? 45.0 : 32.0;
       } else if (city.includes('mumbai') || city.includes('delhi') || city.includes('hyderabad') || city.includes('chennai') || city.includes('kolkata')) {
-        baseRate = 72.0;
+        baseRate = isExpressAir ? 72.0 : 48.0;
       } else if (pincode.startsWith('19') || pincode.startsWith('79')) {
-        baseRate = 115.0;
+        baseRate = isExpressAir ? 115.0 : 85.0;
       }
 
       const addSlots = Math.max(0, Math.ceil((chargeableWeightKg - 0.5) / 0.5));
@@ -477,6 +481,9 @@
               <div>
                 <span class="font-mono font-bold text-fyn-forest text-xs block">${o.order_number}</span>
                 <span class="text-[10px] text-gray-400 font-sans">${new Date(o.created_at).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' })}</span>
+                <span class="mt-0.5 inline-block px-1.5 py-0.2 rounded text-[9px] font-bold ${((o.shipping_speed && o.shipping_speed.toLowerCase().includes('express')) || (o.carrier && o.carrier.toLowerCase().includes('air'))) ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'}">
+                  ${((o.shipping_speed && o.shipping_speed.toLowerCase().includes('express')) || (o.carrier && o.carrier.toLowerCase().includes('air'))) ? '⚡ Express Air' : '📦 Standard Surface'}
+                </span>
               </div>
               <span class="font-extrabold text-xs text-gray-900">${formatINR(o.total_amount)}</span>
             </div>

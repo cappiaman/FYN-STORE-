@@ -451,9 +451,21 @@ function renderOrdersTable() {
         <td class="py-3 px-4">
           <div class="font-extrabold text-fyn-forest text-sm">${formatINR(order.total_amount)}</div>
           ${order.discount_code ? `<span class="text-[10px] text-green-700 font-semibold block">Code: ${order.discount_code}</span>` : ''}
-          <div class="mt-1 text-[10px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200 inline-block font-mono" title="Estimated Shiprocket Air Courier Cost">
-            SR: ₹${calculateShiprocketEstimatedFee(order, 'air').totalWithTax}
-          </div>
+          ${(() => {
+            const isExpress = (order.shipping_speed && order.shipping_speed.toLowerCase().includes('express')) || (order.carrier && order.carrier.toLowerCase().includes('air'));
+            const srMode = isExpress ? 'air' : 'surface';
+            const estFee = calculateShiprocketEstimatedFee(order, srMode);
+            return `
+              <div class="mt-1 flex flex-wrap items-center gap-1">
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${isExpress ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'}">
+                  ${isExpress ? '⚡ Express Air' : '📦 Standard Surface'}
+                </span>
+                <span class="text-[9px] text-blue-700 bg-blue-50 px-1 py-0.5 rounded border border-blue-200 font-mono" title="Estimated Shiprocket ${srMode.toUpperCase()} Courier Cost">
+                  SR: ₹${estFee.totalWithTax}
+                </span>
+              </div>
+            `;
+          })()}
         </td>
         <td class="py-3 px-4">
           <span class="px-2 py-0.5 rounded text-[10px] font-bold ${order.payment_status === 'Refunded' ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-green-50 text-green-700 border border-green-200'}">
@@ -2823,7 +2835,8 @@ function calculateOrderUnitEconomics(order) {
   }
 
   // Calculate chargeable weight based on item dead weight and volumetric dimensions
-  const shiprocketEstimate = calculateShiprocketEstimatedFee(order, 'air');
+  const isExpressOrder = (order.shipping_speed && order.shipping_speed.toLowerCase().includes('express')) || (order.carrier && order.carrier.toLowerCase().includes('air'));
+  const shiprocketEstimate = calculateShiprocketEstimatedFee(order, isExpressOrder ? 'air' : 'surface');
   const forwardCourier = shiprocketEstimate.totalWithTax;
   const rtoFee = shiprocketEstimate.rtoFeeWithTax;
 

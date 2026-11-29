@@ -382,6 +382,14 @@ async function syncShippingPolicyFromCloud() {
   } catch (e) {}
 }
 
+function getCartWeight(items) {
+  const list = items || (typeof cart !== 'undefined' ? cart : []);
+  return list.reduce((sum, item) => {
+    const w = item.weight_kg !== undefined ? Number(item.weight_kg) : 0.45;
+    return sum + (w * (item.quantity || 1));
+  }, 0);
+}
+
 function calculateCartShipping(cartItems, subtotal) {
   if (!cartItems || cartItems.length === 0 || subtotal === 0) {
     return {
@@ -1040,7 +1048,7 @@ function updateCalculations(subtotal) {
   const checkoutTotal = document.getElementById('checkout-total-amount');
   if (checkoutTotal) checkoutTotal.innerText = formatINR(total);
 
-  updateCheckoutUPIUI(total);
+  refreshCheckoutTotals(subtotal);
 }
 
 // Discount Code Validation
@@ -1115,13 +1123,32 @@ function checkQuickviewPincodeDelivery() {
     return;
   }
   localStorage.setItem('fyn_user_pincode', pin);
+  const policy = getShippingPolicy();
   res.innerHTML = `
-    <div class="text-emerald-800 bg-emerald-50 p-2 rounded-lg border border-emerald-200 space-y-0.5">
-      <div class="font-bold flex items-center space-x-1">
-        <i data-lucide="truck" class="w-3.5 h-3.5 text-emerald-600"></i>
-        <span>Delivers by <strong>${info.dateString}</strong></span>
+    <div class="space-y-1.5 mt-1.5 text-xs">
+      <div class="text-emerald-900 bg-emerald-50/80 p-2 rounded-lg border border-emerald-200">
+        <div class="font-bold flex items-center justify-between">
+          <span class="flex items-center space-x-1">
+            <i data-lucide="package" class="w-3.5 h-3.5 text-emerald-700"></i>
+            <span>Standard Delivery</span>
+          </span>
+          <span class="text-[10px] bg-emerald-200 text-emerald-900 px-1.5 py-0.5 rounded font-bold uppercase">Surface</span>
+        </div>
+        <p class="text-[11px] font-semibold text-emerald-950 mt-0.5">Delivers by ${info.standard.dateString}</p>
+        <p class="text-[10px] text-gray-500">Free on orders ₹${policy.thresholdAmount}+ • ${info.standard.courier}</p>
       </div>
-      <p class="text-[10px] text-emerald-700">Serviceable to ${info.city}, ${info.state} via Shiprocket Air Express</p>
+
+      <div class="text-amber-950 bg-amber-50/80 p-2 rounded-lg border border-amber-300">
+        <div class="font-bold flex items-center justify-between">
+          <span class="flex items-center space-x-1">
+            <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-600"></i>
+            <span>Express Air Delivery</span>
+          </span>
+          <span class="text-[10px] bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded font-bold uppercase">+₹${info.express.airSurcharge}</span>
+        </div>
+        <p class="text-[11px] font-semibold text-amber-950 mt-0.5">Delivers by ${info.express.dateString}</p>
+        <p class="text-[10px] text-gray-500">Fast Priority via ${info.express.courier}</p>
+      </div>
     </div>
   `;
   if (window.lucide) lucide.createIcons();
@@ -1293,7 +1320,105 @@ function calculateDeliveryDate(businessDays) {
   };
 }
 
-function lookupShiprocketPincode(pincode) {
+let selectedShippingSpeed = 'standard';
+
+function setShippingSpeed(speed) {
+  selectedShippingSpeed = speed === 'express' ? 'express' : 'standard';
+
+  const cardStd = document.getElementById('speed-card-standard');
+  const cardExp = document.getElementById('speed-card-express');
+
+  if (selectedShippingSpeed === 'express') {
+    if (cardExp) {
+      cardExp.classList.add('border-2', 'border-amber-500', 'bg-amber-50/60');
+      cardExp.classList.remove('border', 'border-gray-200', 'bg-white');
+    }
+    if (cardStd) {
+      cardStd.classList.remove('border-2', 'border-emerald-600', 'bg-emerald-50/60');
+      cardStd.classList.add('border', 'border-gray-200', 'bg-white');
+    }
+  } else {
+    if (cardStd) {
+      cardStd.classList.add('border-2', 'border-emerald-600', 'bg-emerald-50/60');
+      cardStd.classList.remove('border', 'border-gray-200', 'bg-white');
+    }
+    if (cardExp) {
+      cardExp.classList.remove('border-2', 'border-amber-500', 'bg-amber-50/60');
+      cardExp.classList.add('border', 'border-gray-200', 'bg-white');
+    }
+  }
+
+  const rStd = document.querySelector('input[name="checkout-shipping-speed"][value="standard"]');
+  const rExp = document.querySelector('input[name="checkout-shipping-speed"][value="express"]');
+  if (rStd) rStd.checked = (selectedShippingSpeed === 'standard');
+  if (rExp) rExp.checked = (selectedShippingSpeed === 'express');
+
+  const subtotal = cart.reduce((sum, i) => sum + (i.price * i.quantity), 0);
+  refreshCheckoutTotals(subtotal);
+  if (window.lucide) lucide.createIcons();
+}
+
+function refreshCheckoutTotals(subtotal) {
+  let discountAmount = 0;
+  if (activeDiscount) {
+    if (activeDiscount.discount_percent) {
+      discountAmount = (subtotal * activeDiscount.discount_percent) / 100;
+    } else if (activeDiscount.discount_amount) {
+      discountAmount = activeDiscount.discount_amount;
+    }
+  }
+
+  const shippingCalc = calculateCartShipping(cart, subtotal);
+  const baseShippingFee = shippingCalc.shippingFee;
+  
+  const pinInput = document.getElementById('cust-zip') || document.getElementById('checkout-postal');
+  const pin = pinInput ? pinInput.value.trim() : (localStorage.getItem('fyn_user_pincode') || '560001');
+  const deliveryInfo = lookupShiprocketPincode(pin, shippingCalc.cartWeight);
+  
+  const isExpress = (selectedShippingSpeed === 'express');
+  const airSurcharge = (isExpress && deliveryInfo) ? deliveryInfo.express.airSurcharge : 0;
+  const effectiveShippingFee = baseShippingFee + airSurcharge;
+  const total = Math.max(0, subtotal - discountAmount + effectiveShippingFee);
+
+  // Update checkout total display
+  const checkoutTotal = document.getElementById('checkout-total-amount');
+  if (checkoutTotal) checkoutTotal.innerText = formatINR(total);
+
+  // Update checkout discount / shipping note
+  const noteEl = document.getElementById('checkout-discount-note');
+  if (noteEl) {
+    if (isExpress) {
+      noteEl.innerText = `Including Indian GST & Express Air Surcharge (+₹${airSurcharge})`;
+      noteEl.className = 'text-[11px] text-amber-700 font-semibold';
+    } else {
+      const stdLabel = baseShippingFee === 0 ? 'FREE' : formatINR(baseShippingFee);
+      noteEl.innerText = `Including Indian GST & Standard Shipping (${stdLabel})`;
+      noteEl.className = 'text-[11px] text-emerald-700 font-semibold';
+    }
+  }
+
+  // Update submit button label
+  const payLabel = document.getElementById('pay-button-label');
+  if (payLabel) {
+    payLabel.innerText = `Authorize & Complete Payment (${formatINR(total)})`;
+  }
+
+  // Update live Paytm UPI QR code & URI
+  updateCheckoutUPIUI(total);
+
+  return {
+    subtotal,
+    discountAmount,
+    baseShippingFee,
+    airSurcharge,
+    effectiveShippingFee,
+    total,
+    deliveryInfo,
+    isExpress
+  };
+}
+
+function lookupShiprocketPincode(pincode, cartWeightKg = null) {
   const pin = (pincode || '').toString().trim();
   if (!/^\d{6}$/.test(pin)) {
     return null;
@@ -1305,11 +1430,46 @@ function lookupShiprocketPincode(pincode) {
     city: 'India Region',
     state: 'India',
     zone: 'National Surface / Air',
-    days: 4,
     hub: 'Central Express Air Hub'
   };
 
-  const deliveryDateInfo = calculateDeliveryDate(match.days);
+  // Determine transit times & base air surcharge based on zone
+  let surfaceDays = 4;
+  let airDays = 2;
+  let baseAirSurcharge = 99;
+
+  const zone = match.zone || '';
+  if (zone === 'Home Metro' || match.prefix === '56') {
+    surfaceDays = 2;
+    airDays = 1;
+    baseAirSurcharge = 69;
+  } else if (zone.includes('Metro')) {
+    surfaceDays = 4;
+    airDays = 2;
+    baseAirSurcharge = 99;
+  } else if (zone.includes('Remote') || zone.includes('Hills') || zone.includes('Special')) {
+    surfaceDays = 6;
+    airDays = 3;
+    baseAirSurcharge = 199;
+  } else {
+    surfaceDays = 5;
+    airDays = 3;
+    baseAirSurcharge = 139;
+  }
+
+  const weight = Number(cartWeightKg !== null ? cartWeightKg : getCartWeight());
+  const extraSlots = Math.max(0, Math.ceil((weight - 0.5) / 0.5));
+  const totalAirSurcharge = baseAirSurcharge + (extraSlots * 40);
+
+  const surfaceDateInfo = calculateDeliveryDate(surfaceDays);
+  const airDateInfo = calculateDeliveryDate(airDays);
+
+  const courierStandard = (zone === 'Home Metro')
+    ? 'Shiprocket Surface (Delhivery Local)'
+    : 'Shiprocket Surface (Delhivery / Shadowfax)';
+  const courierExpress = (zone === 'Home Metro')
+    ? 'Shiprocket Air (Blue Dart Next-Day Priority)'
+    : 'Shiprocket Air (Blue Dart Air / Air Cargo)';
 
   return {
     pincode: pin,
@@ -1317,15 +1477,37 @@ function lookupShiprocketPincode(pincode) {
     state: match.state,
     zone: match.zone,
     hub: match.hub,
-    days: match.days,
-    dateString: deliveryDateInfo.dateString,
-    weekday: deliveryDateInfo.weekday,
-    courierPartner: 'Shiprocket Air Express (Blue Dart / Delhivery)',
+    chargeableWeightKg: weight.toFixed(2),
+    standard: {
+      name: 'Standard Delivery',
+      mode: 'surface',
+      courier: courierStandard,
+      days: surfaceDays,
+      dateString: surfaceDateInfo.dateString,
+      weekday: surfaceDateInfo.weekday,
+      badge: 'Surface',
+      isFreeEligible: true
+    },
+    express: {
+      name: 'Express Air Delivery',
+      mode: 'air',
+      courier: courierExpress,
+      days: airDays,
+      dateString: airDateInfo.dateString,
+      weekday: airDateInfo.weekday,
+      badge: 'Express Air',
+      airSurcharge: totalAirSurcharge
+    },
+    // Backwards-compatible properties
+    days: surfaceDays,
+    dateString: surfaceDateInfo.dateString,
+    weekday: surfaceDateInfo.weekday,
+    courierPartner: courierStandard,
     serviceable: true
   };
 }
 
-// 1. Homepage Pincode Checker
+// 1. Homepage Pincode Checker (Dual Tier: Standard vs Express Air)
 function checkHomepagePincodeDelivery() {
   const input = document.getElementById('homepage-pincode-input');
   const resultDiv = document.getElementById('homepage-pincode-result');
@@ -1346,39 +1528,62 @@ function checkHomepagePincodeDelivery() {
 
   const info = lookupShiprocketPincode(pin);
   localStorage.setItem('fyn_user_pincode', pin);
+  const policy = getShippingPolicy();
 
   resultDiv.classList.remove('hidden');
   resultDiv.innerHTML = `
-    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between w-full bg-emerald-50/80 border border-emerald-200 rounded-xl p-3.5 gap-3">
-      <div class="flex items-start space-x-3">
-        <div class="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center flex-shrink-0 mt-0.5">
-          <i data-lucide="truck" class="w-4 h-4"></i>
-        </div>
-        <div>
-          <div class="flex items-center space-x-2">
-            <span class="font-extrabold text-emerald-950 text-sm">Delivers by ${info.dateString}</span>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-200 text-emerald-900 uppercase">Express</span>
-          </div>
-          <p class="text-xs text-emerald-800 mt-0.5">
-            ⚡ Serviceable to <strong>${info.city}, ${info.state} (${info.pincode})</strong> via ${info.courierPartner}
-          </p>
-          <p class="text-[11px] text-emerald-700 mt-0.5">
-            ✨ Free delivery on orders over ₹${shippingPolicy.thresholdAmount} (or flat ₹${shippingPolicy.flatFee}). Order today for dispatch within 24 hours.
-          </p>
-        </div>
+    <div class="w-full flex flex-col gap-2.5">
+      <div class="flex items-center justify-between text-xs text-emerald-950 font-bold px-1">
+        <span class="flex items-center space-x-1.5">
+          <i data-lucide="map-pin" class="w-3.5 h-3.5 text-emerald-700"></i>
+          <span>Deliverability for <strong>${info.city}, ${info.state} (${info.pincode})</strong></span>
+        </span>
+        <span class="text-[11px] text-gray-500 font-mono">Hub: ${info.hub}</span>
       </div>
-      <div class="text-right sm:self-center">
-        <a href="shop.html" class="inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-sm transition">
-          <span>Explore Drops</span>
-          <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-        </a>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+        <!-- Standard Delivery Card (Normal Store Rules) -->
+        <div class="p-3 rounded-xl border border-emerald-200 bg-white/90 shadow-xs flex items-start space-x-3">
+          <div class="w-8 h-8 rounded-full bg-emerald-700 text-white flex items-center justify-center flex-shrink-0 mt-0.5">
+            <i data-lucide="package" class="w-4 h-4"></i>
+          </div>
+          <div class="flex-1 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-extrabold text-emerald-950">Standard Delivery</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 uppercase">Surface</span>
+            </div>
+            <p class="font-bold text-emerald-900 mt-0.5">Expected: <strong>${info.standard.dateString}</strong></p>
+            <p class="text-[11px] text-gray-600 mt-0.5">Via ${info.standard.courier}</p>
+            <p class="text-[11px] text-emerald-700 font-semibold mt-1">
+              ✨ Free on orders over ₹${policy.thresholdAmount} (or flat ₹${policy.flatFee})
+            </p>
+          </div>
+        </div>
+
+        <!-- Express Air Delivery Card (Dynamic Air Surcharge) -->
+        <div class="p-3 rounded-xl border-2 border-amber-300 bg-amber-50/60 shadow-xs flex items-start space-x-3">
+          <div class="w-8 h-8 rounded-full bg-amber-600 text-white flex items-center justify-center flex-shrink-0 mt-0.5">
+            <i data-lucide="zap" class="w-4 h-4"></i>
+          </div>
+          <div class="flex-1 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-extrabold text-amber-950">Express Air Delivery</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-200 text-amber-900 uppercase">Fastest 1–2 Days</span>
+            </div>
+            <p class="font-bold text-amber-900 mt-0.5">Expected: <strong>${info.express.dateString}</strong></p>
+            <p class="text-[11px] text-gray-600 mt-0.5">Via ${info.express.courier}</p>
+            <p class="text-[11px] text-amber-800 font-bold mt-1">
+              ⚡ +₹${info.express.airSurcharge} Express Air Surcharge (Calculated by Zone & Weight)
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   `;
   if (window.lucide) lucide.createIcons();
 }
 
-// 2. Shop Page Pincode Checker
+// 2. Shop Page Pincode Checker (Dual Tier: Standard vs Express Air)
 function checkShopPincodeDelivery() {
   const input = document.getElementById('shop-pincode-input');
   const resultDiv = document.getElementById('shop-pincode-result');
@@ -1393,31 +1598,46 @@ function checkShopPincodeDelivery() {
 
   const info = lookupShiprocketPincode(pin);
   localStorage.setItem('fyn_user_pincode', pin);
+  const policy = getShippingPolicy();
 
   resultDiv.classList.remove('hidden');
   resultDiv.innerHTML = `
-    <div class="flex items-center space-x-2 text-xs text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
-      <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
-      <span>Delivers by <strong>${info.dateString}</strong> to <strong>${info.city} (${info.pincode})</strong> via Shiprocket Air</span>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 w-full mt-2">
+      <!-- Standard Delivery -->
+      <div class="flex items-start space-x-2.5 text-xs text-gray-800 bg-emerald-50/70 p-2.5 rounded-xl border border-emerald-200">
+        <i data-lucide="package" class="w-4 h-4 text-emerald-700 flex-shrink-0 mt-0.5"></i>
+        <div>
+          <div class="flex items-center space-x-1.5">
+            <span class="font-bold text-emerald-950">Standard Delivery:</span>
+            <span class="font-extrabold text-emerald-800">${info.standard.dateString}</span>
+          </div>
+          <p class="text-[11px] text-gray-600 mt-0.5">To ${info.city} via Shiprocket Surface • <span class="text-emerald-700 font-semibold">Free on ₹${policy.thresholdAmount}+</span></p>
+        </div>
+      </div>
+
+      <!-- Express Air Delivery -->
+      <div class="flex items-start space-x-2.5 text-xs text-amber-900 bg-amber-50/80 p-2.5 rounded-xl border border-amber-300">
+        <i data-lucide="zap" class="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5"></i>
+        <div>
+          <div class="flex items-center space-x-1.5">
+            <span class="font-bold text-amber-950">Express Air Delivery:</span>
+            <span class="font-extrabold text-amber-800">${info.express.dateString}</span>
+          </div>
+          <p class="text-[11px] text-gray-600 mt-0.5">To ${info.city} via Shiprocket Air • <span class="text-amber-800 font-bold">+₹${info.express.airSurcharge} Air Surcharge</span></p>
+        </div>
+      </div>
     </div>
   `;
   if (window.lucide) lucide.createIcons();
 }
 
-// 3. Checkout Modal Live Pincode Handler
+// 3. Checkout Modal Live Pincode Handler (Updates Speed Options & Totals)
 function handleCheckoutPincodeChange(pin) {
-  const info = lookupShiprocketPincode(pin);
-  const card = document.getElementById('checkout-delivery-estimate-card');
-  const dateEl = document.getElementById('checkout-est-date');
-  const courierEl = document.getElementById('checkout-est-courier');
-  const locEl = document.getElementById('checkout-est-loc');
+  const info = lookupShiprocketPincode(pin, getCartWeight());
   const cityInput = document.getElementById('cust-city') || document.getElementById('checkout-city');
   const stateInput = document.getElementById('cust-state') || document.getElementById('checkout-state');
 
-  if (!info) {
-    if (card) card.classList.add('hidden');
-    return;
-  }
+  if (!info) return;
 
   localStorage.setItem('fyn_user_pincode', info.pincode);
 
@@ -1428,13 +1648,32 @@ function handleCheckoutPincodeChange(pin) {
     stateInput.value = `${info.state}, India`;
   }
 
-  if (card) card.classList.remove('hidden');
-  if (dateEl) dateEl.innerText = info.dateString;
-  if (courierEl) courierEl.innerHTML = `⚡ ${info.courierPartner} • Expected in <strong>${info.days} business days</strong>`;
-  if (locEl) locEl.innerText = `${info.city}, ${info.state}`;
+  // Update Speed Selector UI Cards
+  const notePin = document.getElementById('checkout-speed-pincode-note');
+  if (notePin) notePin.innerText = `For ${info.city} (${info.pincode})`;
+
+  const stdDate = document.getElementById('speed-date-standard');
+  if (stdDate) stdDate.innerText = `Est: ${info.standard.dateString}`;
+  const stdCourier = document.getElementById('speed-courier-standard');
+  if (stdCourier) stdCourier.innerText = `${info.standard.courier} (${info.standard.days} days)`;
+  
+  const subtotal = cart.reduce((sum, i) => sum + (i.price * i.quantity), 0);
+  const shippingCalc = calculateCartShipping(cart, subtotal);
+  const stdCost = document.getElementById('speed-cost-standard');
+  if (stdCost) stdCost.innerText = shippingCalc.shippingFee === 0 ? 'FREE' : formatINR(shippingCalc.shippingFee);
+
+  const expDate = document.getElementById('speed-date-express');
+  if (expDate) expDate.innerText = `Est: ${info.express.dateString}`;
+  const expCost = document.getElementById('speed-cost-express');
+  if (expCost) expCost.innerText = `+₹${info.express.airSurcharge}`;
+  const expCourier = document.getElementById('speed-courier-express');
+  if (expCourier) expCourier.innerText = `${info.express.courier} (${info.express.days} days)`;
+
+  // Recalculate order totals with live air surcharge
+  refreshCheckoutTotals(subtotal);
+  if (window.lucide) lucide.createIcons();
 }
 
-// 4. Initialize Saved Pincode on load
 function initSavedPincode() {
   const savedPin = localStorage.getItem('fyn_user_pincode') || '560001';
   const hpInput = document.getElementById('homepage-pincode-input');
@@ -1550,6 +1789,7 @@ function togglePaymentFields(type) {
 }
 
 function openCheckoutModal() {
+  selectedShippingSpeed = 'standard';
   closeCartDrawer();
   const modal = document.getElementById('checkout-modal');
   if (modal) modal.classList.remove('hidden');
@@ -1628,10 +1868,16 @@ async function processPayment(e) {
   const shippingFee = shippingCalc.shippingFee;
   const totalAmount = Math.max(0, subtotal - discountAmount + shippingFee);
 
-  const deliveryInfo = lookupShiprocketPincode(custZip) || {
-    dateString: '3-4 Business Days',
-    courierPartner: 'Shiprocket Air Express (Blue Dart)'
-  };
+  const shippingSummary = refreshCheckoutTotals(subtotal);
+  const isExpress = (selectedShippingSpeed === 'express');
+  const deliveryInfo = shippingSummary.deliveryInfo || lookupShiprocketPincode(custZip, getCartWeight());
+  const selectedDelivery = isExpress
+    ? (deliveryInfo ? deliveryInfo.express : { name: 'Express Air Delivery', dateString: '1-2 Business Days', courier: 'Shiprocket Air (Blue Dart Express)' })
+    : (deliveryInfo ? deliveryInfo.standard : { name: 'Standard Delivery', dateString: '3-5 Business Days', courier: 'Shiprocket Surface (Delhivery)' });
+
+  const totalAmount = shippingSummary.total;
+  const shippingFee = shippingSummary.effectiveShippingFee;
+  const airSurcharge = shippingSummary.airSurcharge;
 
   const orderNumber = 'FYN-IND-' + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000);
   const transactionId = (paymentMethod.includes('UPI') ? 'UPI-' : 'CARD-') + Math.floor(1000000000 + Math.random() * 9000000000);
@@ -1653,12 +1899,13 @@ async function processPayment(e) {
       discount_code: activeDiscount ? activeDiscount.code : null,
       discount_amount: discountAmount,
       shipping_fee: shippingFee,
+      shipping_speed: selectedDelivery.name,
       total_amount: totalAmount,
       payment_method: paymentMethod,
       payment_status: 'Paid',
       payment_transaction_id: utrRef ? `${transactionId} (UTR: ${utrRef.trim()})` : transactionId,
       status: 'Confirmed',
-      carrier: deliveryInfo.courierPartner,
+      carrier: selectedDelivery.courier,
       tracking_number: 'SR-BLUEDART-' + Math.floor(10000000 + Math.random() * 90000000),
       estimated_delivery: deliveryInfo.dateString,
       admin_notes: `Order placed online via ${paymentMethod}. Estimated Delivery: ${deliveryInfo.dateString}. Signature: "${randomQuote}"`
