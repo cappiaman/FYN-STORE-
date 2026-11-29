@@ -345,7 +345,8 @@ async function loadAllDashboardData() {
     loadAdminEmails(),
     loadAdminCustomers(),
     loadCommunityApplicants(),
-    loadFreeShippingPolicy()
+    loadFreeShippingPolicy(),
+    loadPaymentSettings()
   ]);
   loadShiprocketConfig();
   updateMetrics();
@@ -3138,7 +3139,7 @@ async function triggerShiprocketAutoDispatch(orderId, orderNum, email, name) {
 // ==========================================
 
 async function loadPaymentSettings() {
-  let upiId = localStorage.getItem('fyn_merchant_upi_id');
+  let upiId = localStorage.getItem('fyn_merchant_upi_id') || '8376998899@pthdfc';
   let name = localStorage.getItem('fyn_merchant_name') || 'FYN — Find Your North';
   let rzpKey = localStorage.getItem('fyn_razorpay_key') || '';
 
@@ -3149,16 +3150,15 @@ async function loadPaymentSettings() {
         upiId = data.value.upi_id;
         if (data.value.merchant_name) name = data.value.merchant_name;
         if (data.value.rzp_key) rzpKey = data.value.rzp_key;
-        localStorage.setItem('fyn_merchant_upi_id', upiId);
-        localStorage.setItem('fyn_merchant_name', name);
-        if (rzpKey) localStorage.setItem('fyn_razorpay_key', rzpKey);
       }
     } catch (e) {
       console.warn("Could not load payment settings from cloud:", e);
     }
   }
 
-  upiId = upiId || 'aman.cappi@paytm';
+  localStorage.setItem('fyn_merchant_upi_id', upiId);
+  localStorage.setItem('fyn_merchant_name', name);
+  if (rzpKey) localStorage.setItem('fyn_razorpay_key', rzpKey);
 
   if (document.getElementById('cfg-merchant-upi-id')) document.getElementById('cfg-merchant-upi-id').value = upiId;
   if (document.getElementById('cfg-merchant-name')) document.getElementById('cfg-merchant-name').value = name;

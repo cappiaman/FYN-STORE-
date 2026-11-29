@@ -1706,10 +1706,14 @@ async function syncPaymentSettingsFromCloud() {
       console.warn("Could not sync payment settings:", e);
     }
   }
+  const subtotal = (typeof cart !== 'undefined' && Array.isArray(cart)) ? cart.reduce((sum, i) => sum + (i.price * i.quantity), 0) : 0;
+  if (typeof refreshCheckoutTotals === 'function') {
+    refreshCheckoutTotals(subtotal);
+  }
 }
 
 function getMerchantPaymentSettings() {
-  const upiId = localStorage.getItem('fyn_merchant_upi_id') || 'aman.cappi@paytm';
+  const upiId = localStorage.getItem('fyn_merchant_upi_id') || '8376998899@pthdfc';
   const merchantName = localStorage.getItem('fyn_merchant_name') || 'FYN — Find Your North';
   return { upiId, merchantName };
 }
@@ -1791,6 +1795,7 @@ function togglePaymentFields(type) {
 function openCheckoutModal() {
   selectedShippingSpeed = 'standard';
   closeCartDrawer();
+  syncPaymentSettingsFromCloud();
   const modal = document.getElementById('checkout-modal');
   if (modal) modal.classList.remove('hidden');
 
