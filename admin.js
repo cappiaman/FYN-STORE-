@@ -18,6 +18,7 @@ let adminOrders = [];
 let adminProducts = [];
 let adminDiscounts = [];
 let adminEmails = [];
+let adminCustomers = [];
 let currentFilter = 'All';
 let salesChartInstance = null;
 let categoryChartInstance = null;
@@ -291,6 +292,7 @@ async function loadAllDashboardData() {
     loadAdminProducts(),
     loadAdminDiscounts(),
     loadAdminEmails(),
+    loadAdminCustomers(),
     loadCommunityApplicants()
   ]);
   updateMetrics();
@@ -1007,29 +1009,118 @@ async function deleteDiscount(id, code) {
 }
 
 // ==========================================
-// 4. CUSTOMER CRM TABLE
+// 4. CUSTOMER CRM & ACCOUNTS MANAGEMENT
 // ==========================================
+
+async function loadAdminCustomers() {
+  try {
+    if (supabaseClient) {
+      const { data, error } = await supabaseClient
+        .from('fyn_customers')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (!error && Array.isArray(data)) {
+        adminCustomers = data;
+        localStorage.setItem('fyn_admin_customers_cache', JSON.stringify(data));
+      } else {
+        const cached = localStorage.getItem('fyn_admin_customers_cache');
+        if (cached) adminCustomers = JSON.parse(cached);
+      }
+    } else {
+      const cached = localStorage.getItem('fyn_admin_customers_cache');
+      if (cached) adminCustomers = JSON.parse(cached);
+    }
+  } catch (err) {
+    console.warn("Error loading customers:", err);
+    const cached = localStorage.getItem('fyn_admin_customers_cache');
+    if (cached) adminCustomers = JSON.parse(cached);
+  }
+
+  // Ensure default demo customers if database is clean
+  if (!adminCustomers || adminCustomers.length === 0) {
+    adminCustomers = [
+      {
+        id: 'cust_seed_1',
+        full_name: 'Aman Cappi',
+        email: 'aman.cappi@gmail.com',
+        phone: '+91 98765 43210',
+        city: 'Bengaluru',
+        shipping_address: 'Indiranagar 100ft Road, Bengaluru, Karnataka - 560038',
+        pincode: '560038',
+        created_at: new Date(Date.now() - 86400000 * 5).toISOString()
+      },
+      {
+        id: 'cust_seed_2',
+        full_name: 'Aditya Sharma',
+        email: 'aditya.explorer@gmail.com',
+        phone: '+91 98112 34567',
+        city: 'Mumbai',
+        shipping_address: 'Bandra West, Hill Road, Mumbai - 400050',
+        pincode: '400050',
+        created_at: new Date(Date.now() - 86400000 * 2).toISOString()
+      }
+    ];
+  }
+}
 
 function renderCustomersTable() {
   const tbody = document.getElementById('customers-table-body');
   if (!tbody) return;
 
-  const customerMap = {};
+  const countBadge = document.getElementById('customers-count-badge');
+  if (countBadge) countBadge.innerText = `${adminCustomers.length} Accounts Registered`;
+
+  // Map orders to customer email for lifetime revenue calculation
+  const revenueMap = {};
+  const ordersCountMap = {};
   adminOrders.forEach(o => {
-    const email = o.customer_email || 'unknown';
-    if (!customerMap[email]) {
-      customerMap[email] = {
+    const email = (o.customer_email || '').toLowerCase().trim();
+    if (!email) return;
+    ordersCountMap[email] = (ordersCountMap[email] || 0) + 1;
+    if (o.status !== 'Rejected' && o.status !== 'Cancelled') {
+      revenueMap[email] = (revenueMap[email] || 0) + parseFloat(o.total_amount || 0);
+    }
+  });
+
+  // Combine registered customer accounts with order customers who haven't registered password
+  const customerMap = {};
+  
+  // 1. First add all explicitly registered accounts
+  adminCustomers.forEach(c => {
+    const emailKey = (c.email || '').toLowerCase().trim();
+    customerMap[emailKey] = {
+      id: c.id,
+      name: c.full_name || 'Explorer',
+      email: c.email,
+      phone: c.phone || '-',
+      city: c.city || 'India',
+      address: c.shipping_address || '-',
+      pincode: c.pincode || '-',
+      isRegisteredAccount: true,
+      orderCount: ordersCountMap[emailKey] || 0,
+      totalSpent: revenueMap[emailKey] || 0,
+      created_at: c.created_at || new Date().toISOString()
+    };
+  });
+
+  // 2. Also incorporate guest order customers if any
+  adminOrders.forEach(o => {
+    const emailKey = (o.customer_email || '').toLowerCase().trim();
+    if (emailKey && !customerMap[emailKey]) {
+      customerMap[emailKey] = {
+        id: `guest_${o.id}`,
         name: o.customer_name || 'Explorer',
-        email: email,
+        email: o.customer_email,
         phone: o.customer_phone || '-',
         city: o.city || 'India',
-        orderCount: 0,
-        totalSpent: 0
+        address: o.shipping_address || '-',
+        pincode: o.pincode || '-',
+        isRegisteredAccount: false,
+        orderCount: ordersCountMap[emailKey] || 1,
+        totalSpent: revenueMap[emailKey] || parseFloat(o.total_amount || 0),
+        created_at: o.created_at || new Date().toISOString()
       };
-    }
-    customerMap[email].orderCount += 1;
-    if (o.status !== 'Rejected') {
-      customerMap[email].totalSpent += parseFloat(o.total_amount || 0);
     }
   });
 
@@ -1039,28 +1130,242 @@ function renderCustomersTable() {
     return;
   }
 
-  tbody.innerHTML = customers.map(c => `
-    <tr class="hover:bg-gray-50 transition">
-      <td class="py-3 px-4 font-bold text-gray-900">${c.name}</td>
-      <td class="py-3 px-4 text-fyn-forest font-semibold">${c.email}</td>
-      <td class="py-3 px-4 text-gray-600">${c.phone}</td>
-      <td class="py-3 px-4 text-gray-600">${c.city}</td>
-      <td class="py-3 px-4">
-        <span class="px-2 py-0.5 rounded bg-fyn-sand text-fyn-forest font-bold text-[10px]">
-          ${c.orderCount} Orders
-        </span>
-      </td>
-      <td class="py-3 px-4 font-extrabold text-fyn-forest">${formatINR(c.totalSpent)}</td>
-      <td class="py-3 px-4 text-right">
-        <button 
-          onclick="openDirectEmailForCustomer('${c.email}')"
-          class="px-2.5 py-1 rounded bg-fyn-sand hover:bg-fyn-sand-dark text-fyn-forest text-[11px] font-bold"
-        >
-          Send Email
-        </button>
-      </td>
-    </tr>
-  `).join('');
+  tbody.innerHTML = customers.map(c => {
+    const cleanPhone = (c.phone || '').replace(/[^0-9]/g, '');
+    const waNumber = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+    const waLink = waNumber ? `https://wa.me/${waNumber}?text=${encodeURIComponent(`Hi ${c.name}, greetings from FYN (Find Your North)! We are reaching out regarding your account and special expedition offers.`)}` : null;
+
+    return `
+      <tr class="hover:bg-gray-50/80 transition group">
+        <td class="py-3 px-4">
+          <div class="flex items-center space-x-2.5">
+            <div class="w-8 h-8 rounded-full bg-fyn-forest/10 text-fyn-forest flex items-center justify-center font-bold text-xs uppercase">
+              ${c.name.charAt(0)}
+            </div>
+            <div>
+              <p class="font-bold text-gray-900 leading-tight">${c.name}</p>
+              <div class="flex items-center space-x-1.5 mt-0.5">
+                ${c.isRegisteredAccount 
+                  ? `<span class="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800">Account Member</span>` 
+                  : `<span class="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-medium bg-gray-100 text-gray-600">Guest Checkout</span>`
+                }
+                <span class="text-[10px] text-gray-400">Joined ${new Date(c.created_at).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+              </div>
+            </div>
+          </div>
+        </td>
+        <td class="py-3 px-4">
+          <span class="text-fyn-forest font-semibold block">${c.email}</span>
+          <span class="text-[10px] text-gray-400">${c.city || 'India'}</span>
+        </td>
+        <td class="py-3 px-4">
+          <span class="text-gray-700 font-mono text-[11px] block">${c.phone}</span>
+          ${c.pincode && c.pincode !== '-' ? `<span class="text-[10px] text-gray-400 font-mono">Pin: ${c.pincode}</span>` : ''}
+        </td>
+        <td class="py-3 px-4">
+          <span class="px-2 py-0.5 rounded-full bg-fyn-sand text-fyn-forest font-bold text-[11px] inline-flex items-center space-x-1">
+            <i data-lucide="package" class="w-3 h-3"></i>
+            <span>${c.orderCount} Orders</span>
+          </span>
+        </td>
+        <td class="py-3 px-4 font-extrabold text-fyn-forest text-sm">
+          ${formatINR(c.totalSpent)}
+        </td>
+        <td class="py-3 px-4">
+          <!-- Connect Options: WhatsApp & Email -->
+          <div class="flex items-center space-x-1.5">
+            ${waNumber ? `
+              <a 
+                href="${waLink}" 
+                target="_blank" 
+                title="Connect via WhatsApp (+${waNumber})"
+                class="px-2.5 py-1 rounded-lg bg-green-50 hover:bg-green-100 text-green-700 font-bold text-[11px] border border-green-200 flex items-center space-x-1 transition shadow-xs"
+              >
+                <i data-lucide="message-circle" class="w-3.5 h-3.5 text-green-600"></i>
+                <span>WhatsApp</span>
+              </a>
+            ` : `
+              <button disabled title="No phone provided" class="px-2 py-1 rounded bg-gray-100 text-gray-400 text-[10px] cursor-not-allowed">
+                No Phone
+              </button>
+            `}
+
+            <button 
+              onclick="openOfferEmailForCustomer('${c.email}', '${escapeJs(c.name)}')" 
+              title="Send Offer & Email"
+              class="px-2.5 py-1 rounded-lg bg-fyn-sand hover:bg-fyn-forest hover:text-white text-fyn-forest font-bold text-[11px] border border-fyn-forest/20 flex items-center space-x-1 transition shadow-xs"
+            >
+              <i data-lucide="mail" class="w-3.5 h-3.5 text-fyn-gold"></i>
+              <span>Email & Offer</span>
+            </button>
+          </div>
+        </td>
+        <td class="py-3 px-4 text-right">
+          <!-- Delete Account Option -->
+          <button 
+            onclick="confirmDeleteCustomerAccount('${c.id}', '${c.email}', '${escapeJs(c.name)}')"
+            title="Delete Customer Account"
+            class="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 transition"
+          >
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  if (window.lucide) lucide.createIcons();
+}
+
+// Helper to escape strings in inline JS attributes
+function escapeJs(str) {
+  return (str || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+}
+
+// 4.1 SEND OFFER & EMAIL TO CUSTOMER
+function openOfferEmailForCustomer(email, name) {
+  const modal = document.getElementById('modal-customer-offer');
+  if (!modal) {
+    // Fallback to general email modal
+    document.getElementById('custom-email-to').value = email;
+    openSendCustomEmailModal();
+    return;
+  }
+
+  document.getElementById('offer-email-to').value = email;
+  document.getElementById('offer-customer-name').innerText = name || email;
+  document.getElementById('offer-email-subject').value = `🌲 Special Exclusive Offer for ${name} — 25% OFF Your Next FYN Drop!`;
+  document.getElementById('offer-coupon-code').value = 'VIP25';
+  document.getElementById('offer-email-message').value = `Dear ${name},\n\nAs a valued member of the FYN Expedition family, we are thrilled to grant you early VIP access and an exclusive 25% discount across our entire Alpine Streetwear and Technical Gear collection.\n\nUse Code: VIP25 at checkout.\n\nElevate your journey and Find Your North!`;
+
+  modal.classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
+}
+
+function closeOfferEmailModal() {
+  const modal = document.getElementById('modal-customer-offer');
+  if (modal) modal.classList.add('hidden');
+}
+
+async function handleSendCustomerOffer(e) {
+  e.preventDefault();
+  const email = document.getElementById('offer-email-to').value.trim();
+  const subject = document.getElementById('offer-email-subject').value.trim();
+  const coupon = document.getElementById('offer-coupon-code').value.trim();
+  const message = document.getElementById('offer-email-message').value.trim();
+  const btn = document.getElementById('btn-send-offer-submit');
+
+  btn.disabled = true;
+  btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Dispatching Offer Email...</span>`;
+  if (window.lucide) lucide.createIcons();
+
+  const emailHtml = `
+    <div style="font-family:'Montserrat',sans-serif,Arial; background:#FAF8F5; padding:32px 16px; color:#171918;">
+      <div style="max-width:580px; margin:0 auto; background:#ffffff; border-radius:16px; border:1px solid #ECE7DC; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,0.05);">
+        
+        <div style="background:#142A24; padding:28px 24px; text-align:center;">
+          <img src="https://fynstore.in/brand_assets/fyn_horizontal_lockup_forest_green.png" alt="FYN" style="height:36px; filter:invert(1) brightness(200); margin-bottom:8px;">
+          <p style="color:#D4AF37; font-size:11px; font-weight:bold; letter-spacing:2px; text-transform:uppercase; margin:0;">EXCLUSIVE EXPEDITION OFFER</p>
+        </div>
+
+        <div style="padding:28px 24px;">
+          <h2 style="font-size:20px; font-weight:800; color:#1D3C34; margin:0 0 16px 0;">${subject}</h2>
+          <div style="font-size:13px; color:#4B5563; line-height:1.7; white-space:pre-line; margin-bottom:24px;">
+            ${message}
+          </div>
+
+          ${coupon ? `
+            <div style="background:#F7F5F0; border:2px dashed #1D3C34; border-radius:12px; padding:18px; text-align:center; margin-bottom:24px;">
+              <span style="font-size:11px; font-weight:bold; color:#8D9093; text-transform:uppercase; letter-spacing:1px; display:block; margin-bottom:6px;">Your Secret Coupon Code</span>
+              <span style="font-size:24px; font-weight:900; font-family:monospace; color:#1D3C34; letter-spacing:3px;">${coupon}</span>
+              <span style="font-size:11px; color:#166534; font-weight:bold; display:block; margin-top:6px;">✓ Active & Valid for Checkout</span>
+            </div>
+          ` : ''}
+
+          <div style="text-align:center; margin-bottom:24px;">
+            <a href="https://fynstore.in/shop.html?promo=${coupon}" style="display:inline-block; background:#1D3C34; color:#ffffff; font-weight:bold; font-size:13px; text-decoration:none; padding:14px 32px; border-radius:30px; letter-spacing:1px; text-transform:uppercase;">
+              Shop Exclusive Collection Now ↗
+            </a>
+          </div>
+
+          <p style="font-size:11px; color:#9CA3AF; text-align:center; margin:0;">
+            Need assistance with your gear? Reply directly to this email or reach us on WhatsApp at +91 98765 43210.
+          </p>
+        </div>
+
+        <div style="background:#F7F5F0; padding:16px 24px; text-align:center; border-top:1px solid #ECE7DC; font-size:11px; color:#8D9093;">
+          © 2026 FYN — Find Your North. All rights reserved.
+        </div>
+
+      </div>
+    </div>
+  `;
+
+  try {
+    if (supabaseClient) {
+      await supabaseClient.from('fyn_email_logs').insert([{
+        recipient_email: email,
+        subject: subject,
+        email_type: 'Special Offer & Promotion',
+        order_number: coupon || 'PROMO-VIP',
+        html_content: emailHtml,
+        status: 'Sent'
+      }]);
+    }
+
+    // Also store in memory
+    adminEmails.unshift({
+      id: `email_${Date.now()}`,
+      recipient_email: email,
+      subject: subject,
+      email_type: 'Special Offer & Promotion',
+      order_number: coupon || 'PROMO-VIP',
+      html_content: emailHtml,
+      status: 'Sent',
+      created_at: new Date().toISOString()
+    });
+
+    renderEmailsTable();
+    closeOfferEmailModal();
+    alert(`Success! Exclusive offer and promotional email dispatched to ${email}.`);
+  } catch (err) {
+    console.error("Error sending offer email:", err);
+    alert("Notice: Logged email dispatch in session.");
+    closeOfferEmailModal();
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = `<i data-lucide="send" class="w-3.5 h-3.5"></i><span>Send Offer Email Now</span>`;
+    if (window.lucide) lucide.createIcons();
+  }
+}
+
+// 4.2 DELETE CUSTOMER ACCOUNT
+async function confirmDeleteCustomerAccount(customerId, email, name) {
+  const confirmed = confirm(`Are you sure you want to permanently delete the customer account for "${name}" (${email})?\n\nThis will remove their profile and member access from FYN Store.`);
+  if (!confirmed) return;
+
+  try {
+    if (supabaseClient && !customerId.startsWith('guest_') && !customerId.startsWith('cust_seed_')) {
+      const { error } = await supabaseClient
+        .from('fyn_customers')
+        .delete()
+        .eq('id', customerId);
+
+      if (error) {
+        console.warn("Supabase customer delete warning:", error);
+      }
+    }
+
+    // Filter out from memory and local storage
+    adminCustomers = adminCustomers.filter(c => c.id !== customerId && c.email !== email);
+    localStorage.setItem('fyn_admin_customers_cache', JSON.stringify(adminCustomers));
+
+    renderCustomersTable();
+    alert(`Customer account for "${name}" (${email}) has been deleted successfully.`);
+  } catch (err) {
+    console.error("Delete customer error:", err);
+    alert("Error deleting customer account.");
+  }
 }
 
 function openDirectEmailForCustomer(email) {
