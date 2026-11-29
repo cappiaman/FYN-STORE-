@@ -386,6 +386,8 @@
 
           if (!error && Array.isArray(data) && data.length > 0) {
             allOrders = data;
+            localStorage.setItem('fyn_admin_orders_cache', JSON.stringify(allOrders));
+            localStorage.setItem('fyn_orders_cache', JSON.stringify(allOrders));
           } else {
             loadLocalFallbackOrders();
           }
@@ -401,9 +403,12 @@
     }
 
     function loadLocalFallbackOrders() {
-      const cached = localStorage.getItem('fyn_admin_orders_cache');
+      const cached = localStorage.getItem('fyn_orders_cache') || localStorage.getItem('fyn_admin_orders_cache');
       if (cached) {
-        try { allOrders = JSON.parse(cached); } catch (e) {}
+        try { 
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed) && parsed.length > 0) allOrders = parsed;
+        } catch (e) {}
       }
       if (!allOrders || allOrders.length === 0) {
         allOrders = [
@@ -766,6 +771,8 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+      loadLocalFallbackOrders();
+      renderAllViews();
       lucide.createIcons();
       loadFulfillmentData();
 

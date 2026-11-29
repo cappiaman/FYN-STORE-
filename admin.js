@@ -2189,10 +2189,6 @@ function initOrdersRealtimeListener() {
     }
   }, 8000);
 }
-      }
-    });
-  }
-}
 
 // ==========================================
 // 5. TRAVEL COMMUNITY & GROUP APPROVALS
