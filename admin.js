@@ -3230,8 +3230,16 @@ function openOrderDetailsModal(orderId) {
   // Status Badges
   const statusEl = document.getElementById('dossier-status-badge');
   if (statusEl) {
-    statusEl.innerText = order.status || 'Confirmed';
-    statusEl.className = `px-2 py-0.5 rounded-full text-[10px] font-bold ${order.status === 'Shipped' ? 'bg-purple-100 text-purple-800' : (order.status === 'Delivered' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800')}`;
+    statusEl.innerText = order.status || 'Pending Verification';
+    let badgeColor = 'bg-blue-100 text-blue-800';
+    if (order.status === 'Pending Verification' || (order.payment_status && order.payment_status.includes('Progress'))) {
+      badgeColor = 'bg-amber-100 text-amber-900 border border-amber-300';
+    } else if (order.status === 'Shipped') {
+      badgeColor = 'bg-purple-100 text-purple-800';
+    } else if (order.status === 'Delivered') {
+      badgeColor = 'bg-emerald-100 text-emerald-800';
+    }
+    statusEl.className = `px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeColor}`;
   }
 
   const payBadge = document.getElementById('dossier-payment-badge');
@@ -3264,6 +3272,20 @@ function openOrderDetailsModal(orderId) {
   const utrVal = utrMatch ? utrMatch[1] : (order.payment_transaction_id || 'UPI-DIRECT-DEP');
   document.getElementById('dossier-utr-num').innerText = utrVal;
   document.getElementById('dossier-merchant-vpa').innerText = localStorage.getItem('fyn_merchant_upi_id') || '8376998899@pthdfc';
+
+  // Display Customer Payment Screenshot if uploaded
+  const scContainer = document.getElementById('dossier-screenshot-container');
+  const scImg = document.getElementById('dossier-screenshot-img');
+  const scLink = document.getElementById('dossier-screenshot-link');
+  if (scContainer && scImg) {
+    if (order.payment_screenshot) {
+      scContainer.classList.remove('hidden');
+      scImg.src = order.payment_screenshot;
+      if (scLink) scLink.href = order.payment_screenshot;
+    } else {
+      scContainer.classList.add('hidden');
+    }
+  }
 
   // Shipping Speed & Shiprocket
   const isExpress = (order.shipping_speed && order.shipping_speed.toLowerCase().includes('express')) || (order.carrier && order.carrier.toLowerCase().includes('air'));

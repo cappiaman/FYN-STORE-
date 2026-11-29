@@ -1903,19 +1903,37 @@ async function processPayment(e) {
       shipping_speed: selectedDelivery.name,
       total_amount: totalAmount,
       payment_method: paymentMethod,
-      payment_status: 'Paid',
+      payment_status: 'Verification in Progress',
       payment_transaction_id: utrRef ? `${transactionId} (UTR: ${utrRef.trim()})` : transactionId,
-      status: 'Confirmed',
+      status: 'Pending Verification',
       carrier: selectedDelivery.courier,
       tracking_number: 'SR-BLUEDART-' + Math.floor(10000000 + Math.random() * 90000000),
       estimated_delivery: deliveryInfo.dateString,
       admin_notes: `Order placed online via ${paymentMethod}. Estimated Delivery: ${deliveryInfo.dateString}. Signature: "${randomQuote}"`
     };
 
+    window.currentActiveOrderNumber = orderNumber;
+
+    // Cache order locally for immediate profile visibility
+    try {
+      const emailKey = 'fyn_cust_orders_' + (custEmail || '').trim().toLowerCase();
+      const existing = JSON.parse(localStorage.getItem(emailKey) || '[]');
+      existing.unshift({ ...orderData, created_at: new Date().toISOString() });
+      localStorage.setItem(emailKey, JSON.stringify(existing));
+    } catch (e) {}
+
     // 1. Insert into Supabase
     try {
       if (supabaseClient) {
-        await supabaseClient.from('fyn_orders').insert([orderData]);
+        const { data, error } = await supabaseClient.from('fyn_orders').insert([orderData]).select();
+        if (error) {
+          console.error("Supabase order insert error:", error);
+          // Fallback if schema doesn't have custom columns
+          const fb = { ...orderData };
+          delete fb.shipping_speed;
+          delete fb.payment_screenshot;
+          await supabaseClient.from('fyn_orders').insert([fb]);
+        }
       }
     } catch (err) {
       console.warn("Supabase order error:", err);
@@ -2047,6 +2065,43 @@ async function processPayment(e) {
     if (window.lucide) lucide.createIcons();
 
   }, 1000);
+}
+
+
+// Payment Screenshot Upload Handler for Instant Verification
+async function uploadPaymentScreenshot(e) {
+  const file = e.target.files ? e.target.files[0] : null;
+  const statusLabel = document.getElementById('receipt-upload-status');
+  if (!file) return;
+
+  if (statusLabel) {
+    statusLabel.innerText = "Attaching screenshot...";
+  }
+
+  const reader = new FileReader();
+  reader.onload = async function(evt) {
+    const dataUrl = evt.target.result;
+    const orderNum = window.currentActiveOrderNumber;
+
+    if (statusLabel) {
+      statusLabel.innerHTML = `✓ Screenshot Attached & Sent to Accounts Team!`;
+      statusLabel.parentElement.classList.remove('border-emerald-300', 'bg-white');
+      statusLabel.parentElement.classList.add('border-emerald-600', 'bg-emerald-100/70', 'text-emerald-950');
+    }
+
+    if (supabaseClient && orderNum) {
+      try {
+        await supabaseClient.from('fyn_orders').update({
+          payment_screenshot: dataUrl,
+          admin_notes: `[Customer Uploaded Payment Screenshot on ${new Date().toLocaleTimeString()}]`
+        }).eq('order_number', orderNum);
+        console.log("Payment screenshot attached to order:", orderNum);
+      } catch (err) {
+        console.warn("Could not save screenshot to cloud:", err);
+      }
+    }
+  };
+  reader.readAsDataURL(file);
 }
 
 function closeSuccessModal() {
@@ -2441,15 +2496,32 @@ async function loadCustomerOrders() {
 
   try {
     let orders = [];
+    const custEmail = (currentCustomer.email || '').trim().toLowerCase();
+
+    // 1. Check local cache first for instant display
+    try {
+      const localCached = JSON.parse(localStorage.getItem('fyn_cust_orders_' + custEmail) || '[]');
+      if (Array.isArray(localCached) && localCached.length > 0) {
+        orders = localCached;
+      }
+    } catch (e) {}
+
+    // 2. Query Supabase (case-insensitive)
     if (supabaseClient) {
       const { data, error } = await supabaseClient
         .from('fyn_orders')
         .select('*')
-        .eq('customer_email', currentCustomer.email)
+        .ilike('customer_email', custEmail)
         .order('created_at', { ascending: false });
 
-      if (!error && data) {
-        orders = data;
+      if (!error && data && data.length > 0) {
+        // Merge with preference to cloud data
+        const cloudIds = new Set(data.map(o => o.order_number));
+        const merged = [...data];
+        orders.forEach(lo => {
+          if (!cloudIds.has(lo.order_number)) merged.push(lo);
+        });
+        orders = merged;
       }
     }
 
@@ -2473,6 +2545,8 @@ async function loadCustomerOrders() {
 
       const statusColors = {
         'Pending': 'bg-amber-100 text-amber-800 border-amber-200',
+        'Pending Verification': 'bg-amber-100 text-amber-900 border-amber-300',
+        'Payment Verification in Progress': 'bg-amber-100 text-amber-900 border-amber-300',
         'Confirmed': 'bg-blue-100 text-blue-800 border-blue-200',
         'Processing': 'bg-purple-100 text-purple-800 border-purple-200',
         'Shipped': 'bg-green-100 text-green-800 border-green-200',
