@@ -2005,15 +2005,47 @@ async function processPayment(e) {
     const elSuccessOrderNum = document.getElementById('success-order-num');
     const elSuccessCustName = document.getElementById('success-cust-name');
     const elSuccessCustEmail = document.getElementById('success-cust-email');
+    const elSuccessCustPhone = document.getElementById('success-cust-phone');
+    const elSuccessCustAddress = document.getElementById('success-cust-address');
+    const elSuccessPayMethod = document.getElementById('success-pay-method');
+    const elSuccessPayRef = document.getElementById('success-pay-ref');
+    const elSuccessShippingSpeed = document.getElementById('success-shipping-speed');
+    const elSuccessDeliveryEta = document.getElementById('success-delivery-eta');
+    const elSuccessTrackingNum = document.getElementById('success-tracking-num');
+    const elSuccessItemsList = document.getElementById('success-items-list');
     const elSuccessTotal = document.getElementById('success-total');
     const elSuccessQuote = document.getElementById('success-quote');
     const elSuccessModal = document.getElementById('order-success-modal');
+    const elSuccessWhatsapp = document.getElementById('success-whatsapp-link');
 
     if (elSuccessOrderNum) elSuccessOrderNum.innerText = orderNumber;
     if (elSuccessCustName) elSuccessCustName.innerText = custName;
     if (elSuccessCustEmail) elSuccessCustEmail.innerText = custEmail;
+    if (elSuccessCustPhone) elSuccessCustPhone.innerText = custPhone;
+    if (elSuccessCustAddress) elSuccessCustAddress.innerText = `${custAddress}, ${custCity} - ${custZip}`;
+    if (elSuccessPayMethod) elSuccessPayMethod.innerText = `Paytm UPI: 8376998899@pthdfc`;
+    if (elSuccessPayRef) elSuccessPayRef.innerText = utrRef ? `UPI Ref / UTR: ${utrRef}` : `Transaction ID: ${transactionId}`;
+    if (elSuccessShippingSpeed) elSuccessShippingSpeed.innerHTML = `<i data-lucide="${isExpress ? 'zap' : 'package'}" class="w-3.5 h-3.5 text-fyn-forest"></i><span>${selectedDelivery.name}</span>`;
+    if (elSuccessDeliveryEta) elSuccessDeliveryEta.innerText = `Expected Delivery: ${selectedDelivery.dateString}`;
+    if (elSuccessTrackingNum) elSuccessTrackingNum.innerText = orderData.tracking_number;
     if (elSuccessTotal) elSuccessTotal.innerText = formatINR(totalAmount);
     if (elSuccessQuote) elSuccessQuote.innerText = `"${randomQuote}"`;
+
+    if (elSuccessItemsList) {
+      elSuccessItemsList.innerHTML = cart.map(item => `
+        <div class="flex items-center justify-between text-[11px] py-1 border-b border-gray-100 last:border-0">
+          <span class="font-semibold text-gray-800">${item.quantity}x ${item.name}</span>
+          <span class="font-bold text-gray-900 font-mono">${formatINR(item.price * item.quantity)}</span>
+        </div>
+      `).join('');
+    }
+
+    if (elSuccessWhatsapp) {
+      const cleanPhone = (custPhone || '').replace(/\D/g, '');
+      const waMsg = encodeURIComponent(`Hi FYN Store! I have placed order #${orderNumber} for ${formatINR(totalAmount)}. Here are my delivery details: ${custName}, ${custCity}.`);
+      elSuccessWhatsapp.href = `https://wa.me/918376998899?text=${waMsg}`;
+    }
+
     if (elSuccessModal) elSuccessModal.classList.remove('hidden');
 
     if (window.lucide) lucide.createIcons();

@@ -437,7 +437,7 @@ function renderOrdersTable() {
 
     return `
       <tr class="hover:bg-gray-50 transition">
-        <td class="py-3 px-4 font-mono font-bold text-fyn-forest">
+        <td class="py-3 px-4 font-mono font-bold text-fyn-forest cursor-pointer hover:underline" onclick="openOrderDetailsModal('${order.id}')" title="Click to view full order details">
           ${order.order_number}
           <div class="text-[10px] text-gray-400 font-sans font-normal">${new Date(order.created_at).toLocaleDateString()}</div>
         </td>
@@ -487,6 +487,15 @@ function renderOrdersTable() {
         </td>
         <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
           
+          <button 
+            onclick="openOrderDetailsModal('${order.id}')"
+            class="px-2 py-1 rounded bg-fyn-forest hover:bg-fyn-forest-light text-white font-bold text-[11px] shadow-sm transition inline-flex items-center space-x-1"
+            title="View Full Order & Payment Dossier"
+          >
+            <i data-lucide="eye" class="w-3 h-3 text-fyn-gold"></i>
+            <span>Details</span>
+          </button>
+
           <button 
             onclick="openEditOrderModal('${order.id}')"
             class="px-2 py-1 rounded bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold text-[11px] border border-gray-300 shadow-sm transition inline-flex items-center space-x-1"
@@ -3201,4 +3210,145 @@ async function saveUPIPaymentConfig() {
   }
 
   alert(`Payment Settings Active!\n\nPaytm UPI ID "${upiId}" is now connected to FYN Store. Customer payments at checkout will direct funds directly into your account with 0% gateway fee.`);
+}
+
+// ==========================================
+// 10. COMPREHENSIVE ORDER DETAILS & PAYMENT DOSSIER
+// ==========================================
+
+function openOrderDetailsModal(orderId) {
+  const order = adminOrders.find(o => o.id === orderId);
+  if (!order) return;
+
+  const modal = document.getElementById('modal-view-order-details');
+  if (!modal) return;
+
+  document.getElementById('dossier-order-id-val').value = order.id;
+  document.getElementById('dossier-order-num').innerText = order.order_number;
+  document.getElementById('dossier-order-date').innerText = `Placed on ${new Date(order.created_at || Date.now()).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })} • Stored in Cloud Database`;
+
+  // Status Badges
+  const statusEl = document.getElementById('dossier-status-badge');
+  if (statusEl) {
+    statusEl.innerText = order.status || 'Confirmed';
+    statusEl.className = `px-2 py-0.5 rounded-full text-[10px] font-bold ${order.status === 'Shipped' ? 'bg-purple-100 text-purple-800' : (order.status === 'Delivered' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800')}`;
+  }
+
+  const payBadge = document.getElementById('dossier-payment-badge');
+  if (payBadge) {
+    payBadge.innerText = order.payment_status || 'Paid';
+    payBadge.className = `px-2 py-0.5 rounded-full text-[10px] font-bold ${order.payment_status === 'Refunded' ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800'}`;
+  }
+
+  // Customer Information
+  document.getElementById('dossier-cust-name').innerText = order.customer_name || 'Explorer';
+  document.getElementById('dossier-cust-email').innerText = order.customer_email || 'N/A';
+  document.getElementById('dossier-cust-phone').innerText = order.customer_phone || 'N/A';
+  document.getElementById('dossier-cust-address').innerText = order.shipping_address || 'Central Address';
+  document.getElementById('dossier-cust-city-pin').innerText = `${order.city || 'India'} ${order.postal_code ? '- ' + order.postal_code : ''}`;
+
+  // WhatsApp & Email Actions
+  const cleanPhone = (order.customer_phone || '').replace(/\D/g, '');
+  const waBtn = document.getElementById('dossier-whatsapp-btn');
+  if (waBtn) {
+    const waText = encodeURIComponent(`Hi ${order.customer_name || ''}! This is FYN Store regarding your order #${order.order_number}.`);
+    waBtn.href = `https://wa.me/${cleanPhone.length === 10 ? '91' + cleanPhone : cleanPhone}?text=${waText}`;
+  }
+  const emailBtn = document.getElementById('dossier-email-btn');
+  if (emailBtn) {
+    emailBtn.href = `mailto:${order.customer_email || ''}?subject=Update%20on%20FYN%20Order%20${order.order_number}`;
+  }
+
+  // Payment Verification & UTR
+  const utrMatch = (order.payment_transaction_id || '').match(/UTR:\s*([A-Za-z0-9]+)/i);
+  const utrVal = utrMatch ? utrMatch[1] : (order.payment_transaction_id || 'UPI-DIRECT-DEP');
+  document.getElementById('dossier-utr-num').innerText = utrVal;
+  document.getElementById('dossier-merchant-vpa').innerText = localStorage.getItem('fyn_merchant_upi_id') || '8376998899@pthdfc';
+
+  // Shipping Speed & Shiprocket
+  const isExpress = (order.shipping_speed && order.shipping_speed.toLowerCase().includes('express')) || (order.carrier && order.carrier.toLowerCase().includes('air'));
+  const speedBadge = document.getElementById('dossier-speed-badge');
+  if (speedBadge) {
+    speedBadge.innerText = isExpress ? '⚡ Express Air Delivery' : '📦 Standard Delivery (Surface)';
+    speedBadge.className = `px-2 py-0.5 rounded text-[10px] font-bold ${isExpress ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-emerald-100 text-emerald-800 border border-emerald-200'}`;
+  }
+  document.getElementById('dossier-delivery-eta').innerText = order.estimated_delivery || '3-4 Business Days';
+  document.getElementById('dossier-carrier-name').innerText = order.carrier || (isExpress ? 'Shiprocket Air (Blue Dart)' : 'Shiprocket Surface (Delhivery)');
+  
+  const estFee = calculateShiprocketEstimatedFee(order, isExpress ? 'air' : 'surface');
+  document.getElementById('dossier-sr-fee').innerText = `₹${estFee.totalWithTax} Forward + ₹${estFee.rtoFeeWithTax} RTO (${estFee.chargeableWeightKg} kg)`;
+
+  // Itemized List
+  const itemsContainer = document.getElementById('dossier-items-container');
+  if (itemsContainer) {
+    if (order.items && Array.isArray(order.items) && order.items.length > 0) {
+      itemsContainer.innerHTML = `
+        <table class="w-full text-left text-xs">
+          <thead>
+            <tr class="border-b border-gray-200 text-gray-500 text-[10px]">
+              <th class="py-1">Item</th>
+              <th class="py-1 text-center">Qty</th>
+              <th class="py-1 text-right">Price</th>
+              <th class="py-1 text-right">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${order.items.map(item => `
+              <tr class="border-b border-gray-100 last:border-0">
+                <td class="py-1.5 font-semibold text-gray-900">${item.name || 'Product'}</td>
+                <td class="py-1.5 text-center font-bold">${item.quantity || 1}</td>
+                <td class="py-1.5 text-right font-mono text-gray-600">${formatINR(item.price || 0)}</td>
+                <td class="py-1.5 text-right font-mono font-bold text-gray-900">${formatINR((item.price || 0) * (item.quantity || 1))}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    } else {
+      itemsContainer.innerHTML = `<span class="text-gray-400 italic">No itemized products attached to this order.</span>`;
+    }
+  }
+
+  // Financial Breakdown
+  const subtotal = Number(order.subtotal || order.total_amount || 0);
+  const shipFee = Number(order.shipping_fee || 0);
+  const disc = Number(order.discount_amount || 0);
+  document.getElementById('dossier-financial-breakdown').innerText = `Subtotal: ${formatINR(subtotal)} • Shipping: ${formatINR(shipFee)} • Discount: -${formatINR(disc)}`;
+  document.getElementById('dossier-total-amount').innerText = formatINR(order.total_amount || 0);
+
+  modal.classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
+}
+
+function closeOrderDetailsModal() {
+  const modal = document.getElementById('modal-view-order-details');
+  if (modal) modal.classList.add('hidden');
+}
+
+async function confirmOrderPaymentInDossier() {
+  const orderId = document.getElementById('dossier-order-id-val').value;
+  const order = adminOrders.find(o => o.id === orderId);
+  if (!order) return;
+
+  order.payment_status = 'Paid';
+  order.status = 'Confirmed';
+
+  if (supabaseClient) {
+    try {
+      await supabaseClient.from('fyn_orders').update({
+        payment_status: 'Paid',
+        status: 'Confirmed',
+        admin_notes: (order.admin_notes || '') + ' [Payment Verified & Confirmed in Bank by Admin]'
+      }).eq('id', orderId);
+    } catch (e) {
+      console.warn("Supabase update error:", e);
+    }
+  }
+
+  localStorage.setItem('fyn_orders_cache', JSON.stringify(adminOrders));
+  renderOrdersTable();
+  openOrderDetailsModal(orderId);
+  alert(`✓ Payment Verified!
+
+Order #${order.order_number} has been verified and confirmed in your bank account.`);
 }
