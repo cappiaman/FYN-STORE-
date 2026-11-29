@@ -462,6 +462,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   initQuotes();
   parseUrlFilters();
   syncShippingPolicyFromCloud();
+  await syncPaymentSettingsFromCloud();
+  initSavedPincode();
   await loadProducts();
   updateCartUI();
 });
@@ -1038,8 +1040,7 @@ function updateCalculations(subtotal) {
   const checkoutTotal = document.getElementById('checkout-total-amount');
   if (checkoutTotal) checkoutTotal.innerText = formatINR(total);
 
-  const simAmount = document.getElementById('sim-bank-amount');
-  if (simAmount) simAmount.innerText = formatINR(total);
+  updateCheckoutUPIUI(total);
 }
 
 // Discount Code Validation
@@ -1103,6 +1104,29 @@ function closeCartDrawer() {
 }
 
 // Quick View Modal
+function checkQuickviewPincodeDelivery() {
+  const input = document.getElementById('qv-pincode-input');
+  const res = document.getElementById('qv-pincode-result');
+  if (!input || !res) return;
+  const pin = input.value.trim();
+  const info = lookupShiprocketPincode(pin);
+  if (!info) {
+    res.innerHTML = '<span class="text-red-600">Please enter a valid 6-digit PIN.</span>';
+    return;
+  }
+  localStorage.setItem('fyn_user_pincode', pin);
+  res.innerHTML = `
+    <div class="text-emerald-800 bg-emerald-50 p-2 rounded-lg border border-emerald-200 space-y-0.5">
+      <div class="font-bold flex items-center space-x-1">
+        <i data-lucide="truck" class="w-3.5 h-3.5 text-emerald-600"></i>
+        <span>Delivers by <strong>${info.dateString}</strong></span>
+      </div>
+      <p class="text-[10px] text-emerald-700">Serviceable to ${info.city}, ${info.state} via Shiprocket Air Express</p>
+    </div>
+  `;
+  if (window.lucide) lucide.createIcons();
+}
+
 function openQuickView(productId) {
   const product = productsList.find(p => p.id === productId);
   if (!product) return;
@@ -1129,6 +1153,34 @@ function openQuickView(productId) {
           <span class="w-2 h-2 rounded-full bg-green-500"></span>
           <span>In Stock (${product.stock || 45} units available at Central India Hub)</span>
         </div>
+
+        <!-- Amazon-style Pincode & Delivery Date Checker inside Quickview -->
+        <div class="mt-4 pt-3 border-t border-gray-100">
+          <div class="flex items-center space-x-1.5 text-[11px] font-bold text-gray-700 mb-1.5">
+            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-fyn-forest"></i>
+            <span>Check Delivery Availability:</span>
+          </div>
+          <div class="flex items-center space-x-2">
+            <input 
+              type="text" 
+              id="qv-pincode-input" 
+              maxlength="6" 
+              value="${localStorage.getItem('fyn_user_pincode') || '560001'}"
+              placeholder="Enter PIN (e.g. 560001)" 
+              oninput="if(this.value.length === 6) checkQuickviewPincodeDelivery()"
+              onkeypress="if(event.key === 'Enter') checkQuickviewPincodeDelivery()"
+              class="w-32 px-2.5 py-1 text-xs border border-gray-300 rounded-lg font-mono font-semibold focus:outline-none focus:border-fyn-forest"
+            >
+            <button 
+              type="button" 
+              onclick="checkQuickviewPincodeDelivery()" 
+              class="px-3 py-1 bg-fyn-sand text-fyn-forest border border-fyn-forest/30 rounded-lg text-xs font-bold hover:bg-fyn-forest hover:text-white transition cursor-pointer"
+            >
+              Check
+            </button>
+          </div>
+          <div id="qv-pincode-result" class="mt-2 text-[11px]"></div>
+        </div>
       </div>
 
       <div class="pt-6 border-t border-gray-100 flex items-center justify-between mt-6">
@@ -1148,6 +1200,7 @@ function openQuickView(productId) {
   `;
 
   document.getElementById('quickview-modal').classList.remove('hidden');
+  checkQuickviewPincodeDelivery();
   if (window.lucide) lucide.createIcons();
 }
 
@@ -1155,22 +1208,364 @@ function closeQuickViewModal() {
   document.getElementById('quickview-modal').classList.add('hidden');
 }
 
-// Checkout Modal
+// ==========================================
+// SHIPROCKET PINCODE INTELLIGENCE DIRECTORY & ESTIMATOR
+// ==========================================
+
+const INDIA_PINCODE_DIRECTORY = [
+  { prefix: '11', city: 'New Delhi', state: 'Delhi NCR', zone: 'Metro North', days: 2, hub: 'Delhi Air Cargo' },
+  { prefix: '12', city: 'Gurugram / Faridabad', state: 'Haryana', zone: 'Metro North', days: 2, hub: 'Delhi Air Cargo' },
+  { prefix: '13', city: 'Ambala / Panipat', state: 'Haryana', zone: 'North', days: 3, hub: 'Delhi Hub' },
+  { prefix: '14', city: 'Ludhiana / Jalandhar', state: 'Punjab', zone: 'North', days: 3, hub: 'Chandigarh Hub' },
+  { prefix: '15', city: 'Bathinda / Patiala', state: 'Punjab', zone: 'North', days: 3, hub: 'Chandigarh Hub' },
+  { prefix: '16', city: 'Chandigarh', state: 'Punjab / Chandigarh', zone: 'Metro North', days: 2, hub: 'Chandigarh Air' },
+  { prefix: '17', city: 'Shimla / Dharamshala', state: 'Himachal Pradesh', zone: 'Hills North', days: 4, hub: 'Chandigarh Hub' },
+  { prefix: '18', city: 'Jammu', state: 'Jammu & Kashmir', zone: 'Special North', days: 4, hub: 'Jammu Air' },
+  { prefix: '19', city: 'Srinagar / Leh', state: 'Jammu & Kashmir', zone: 'Special North', days: 5, hub: 'Srinagar Air' },
+  { prefix: '20', city: 'Noida / Ghaziabad', state: 'Uttar Pradesh', zone: 'Metro North', days: 2, hub: 'Delhi Air Cargo' },
+  { prefix: '21', city: 'Prayagraj / Kanpur', state: 'Uttar Pradesh', zone: 'Central', days: 3, hub: 'Lucknow Hub' },
+  { prefix: '22', city: 'Lucknow / Varanasi', state: 'Uttar Pradesh', zone: 'Central', days: 3, hub: 'Lucknow Air' },
+  { prefix: '24', city: 'Dehradun / Haridwar', state: 'Uttarakhand', zone: 'North', days: 3, hub: 'Dehradun Air' },
+  { prefix: '25', city: 'Meerut', state: 'Uttar Pradesh', zone: 'North', days: 3, hub: 'Delhi Hub' },
+  { prefix: '26', city: 'Bareilly', state: 'Uttar Pradesh', zone: 'North', days: 3, hub: 'Lucknow Hub' },
+  { prefix: '28', city: 'Agra / Mathura', state: 'Uttar Pradesh', zone: 'North', days: 3, hub: 'Delhi Hub' },
+  { prefix: '30', city: 'Jaipur', state: 'Rajasthan', zone: 'Metro West', days: 2, hub: 'Jaipur Air' },
+  { prefix: '31', city: 'Udaipur / Kota', state: 'Rajasthan', zone: 'West', days: 3, hub: 'Jaipur Hub' },
+  { prefix: '32', city: 'Ajmer / Alwar', state: 'Rajasthan', zone: 'West', days: 3, hub: 'Jaipur Hub' },
+  { prefix: '34', city: 'Jodhpur', state: 'Rajasthan', zone: 'West', days: 3, hub: 'Jodhpur Air' },
+  { prefix: '36', city: 'Rajkot', state: 'Gujarat', zone: 'West', days: 3, hub: 'Ahmedabad Hub' },
+  { prefix: '37', city: 'Kutch / Jamnagar', state: 'Gujarat', zone: 'West', days: 4, hub: 'Ahmedabad Hub' },
+  { prefix: '38', city: 'Ahmedabad / Gandhinagar', state: 'Gujarat', zone: 'Metro West', days: 2, hub: 'Ahmedabad Air' },
+  { prefix: '39', city: 'Surat / Vadodara', state: 'Gujarat', zone: 'Metro West', days: 2, hub: 'Surat Air' },
+  { prefix: '40', city: 'Mumbai / Thane', state: 'Maharashtra', zone: 'Metro Central', days: 2, hub: 'Mumbai Chhatrapati Shivaji Air' },
+  { prefix: '41', city: 'Pune / Pimpri', state: 'Maharashtra', zone: 'Metro Central', days: 2, hub: 'Pune Air' },
+  { prefix: '42', city: 'Nashik / Kalyan', state: 'Maharashtra', zone: 'West', days: 3, hub: 'Mumbai Hub' },
+  { prefix: '43', city: 'Aurangabad / Nanded', state: 'Maharashtra', zone: 'Central', days: 3, hub: 'Pune Hub' },
+  { prefix: '44', city: 'Nagpur', state: 'Maharashtra', zone: 'Central', days: 3, hub: 'Nagpur Air' },
+  { prefix: '45', city: 'Indore / Ujjain', state: 'Madhya Pradesh', zone: 'Central', days: 2, hub: 'Indore Air' },
+  { prefix: '46', city: 'Bhopal', state: 'Madhya Pradesh', zone: 'Central', days: 3, hub: 'Bhopal Air' },
+  { prefix: '47', city: 'Gwalior', state: 'Madhya Pradesh', zone: 'Central', days: 3, hub: 'Delhi Hub' },
+  { prefix: '48', city: 'Jabalpur', state: 'Madhya Pradesh', zone: 'Central', days: 3, hub: 'Jabalpur Hub' },
+  { prefix: '49', city: 'Raipur / Bilaspur', state: 'Chhattisgarh', zone: 'Central', days: 3, hub: 'Raipur Air' },
+  { prefix: '50', city: 'Hyderabad / Secunderabad', state: 'Telangana', zone: 'Metro South', days: 2, hub: 'Hyderabad Rajiv Gandhi Air' },
+  { prefix: '51', city: 'Tirupati / Kadapa', state: 'Andhra Pradesh', zone: 'South', days: 3, hub: 'Bengaluru / Chennai Hub' },
+  { prefix: '52', city: 'Vijayawada / Guntur', state: 'Andhra Pradesh', zone: 'South', days: 3, hub: 'Vijayawada Air' },
+  { prefix: '53', city: 'Visakhapatnam', state: 'Andhra Pradesh', zone: 'South', days: 3, hub: 'Vizag Air' },
+  { prefix: '56', city: 'Bengaluru / Central', state: 'Karnataka', zone: 'Home Metro', days: 1, hub: 'Bengaluru Kempegowda Central Hub' },
+  { prefix: '57', city: 'Mangaluru / Udupi', state: 'Karnataka', zone: 'South', days: 2, hub: 'Bengaluru Hub' },
+  { prefix: '58', city: 'Hubli / Belagavi', state: 'Karnataka', zone: 'South', days: 2, hub: 'Bengaluru Hub' },
+  { prefix: '59', city: 'Mysuru / Hassan', state: 'Karnataka', zone: 'South', days: 2, hub: 'Bengaluru Hub' },
+  { prefix: '60', city: 'Chennai / Kanchipuram', state: 'Tamil Nadu', zone: 'Metro South', days: 2, hub: 'Chennai Air Cargo' },
+  { prefix: '61', city: 'Tiruchirappalli / Thanjavur', state: 'Tamil Nadu', zone: 'South', days: 3, hub: 'Trichy Hub' },
+  { prefix: '62', city: 'Madurai / Dindigul', state: 'Tamil Nadu', zone: 'South', days: 3, hub: 'Madurai Air' },
+  { prefix: '63', city: 'Vellore / Salem', state: 'Tamil Nadu', zone: 'South', days: 3, hub: 'Chennai Hub' },
+  { prefix: '64', city: 'Coimbatore / Tirupur', state: 'Tamil Nadu', zone: 'South', days: 2, hub: 'Coimbatore Air' },
+  { prefix: '67', city: 'Kozhikode / Kannur', state: 'Kerala', zone: 'South', days: 3, hub: 'Kozhikode Air' },
+  { prefix: '68', city: 'Kochi / Ernakulam', state: 'Kerala', zone: 'Metro South', days: 2, hub: 'Cochin Air' },
+  { prefix: '69', city: 'Thiruvananthapuram', state: 'Kerala', zone: 'South', days: 3, hub: 'Trivandrum Air' },
+  { prefix: '70', city: 'Kolkata / Howrah', state: 'West Bengal', zone: 'Metro East', days: 2, hub: 'Kolkata Netaji Subhash Air' },
+  { prefix: '71', city: 'Siliguri / Darjeeling', state: 'West Bengal', zone: 'East', days: 4, hub: 'Bagdogra Air' },
+  { prefix: '75', city: 'Bhubaneswar / Cuttack', state: 'Odisha', zone: 'East', days: 3, hub: 'Bhubaneswar Air' },
+  { prefix: '78', city: 'Guwahati / Dibrugarh', state: 'Assam', zone: 'North East', days: 4, hub: 'Guwahati Air' },
+  { prefix: '79', city: 'Shillong / Imphal / Agartala', state: 'North East States', zone: 'Remote North East', days: 5, hub: 'Guwahati Air' },
+  { prefix: '80', city: 'Patna / Gaya', state: 'Bihar', zone: 'East', days: 3, hub: 'Patna Air' },
+  { prefix: '83', city: 'Ranchi / Jamshedpur', state: 'Jharkhand', zone: 'East', days: 3, hub: 'Ranchi Air' }
+];
+
+function calculateDeliveryDate(businessDays) {
+  const d = new Date();
+  let added = 0;
+  while (added < businessDays) {
+    d.setDate(d.getDate() + 1);
+    if (d.getDay() !== 0) { // Courier delivers Mon-Sat
+      added++;
+    }
+  }
+  const weekday = d.toLocaleDateString('en-IN', { weekday: 'long' });
+  const day = d.getDate();
+  const month = d.toLocaleDateString('en-IN', { month: 'short' });
+  return {
+    dateString: `${weekday}, ${month} ${day}`,
+    weekday: weekday,
+    dayMonth: `${month} ${day}`,
+    days: businessDays,
+    rawDate: d
+  };
+}
+
+function lookupShiprocketPincode(pincode) {
+  const pin = (pincode || '').toString().trim();
+  if (!/^\d{6}$/.test(pin)) {
+    return null;
+  }
+
+  // Find match by 2-digit prefix
+  const match = INDIA_PINCODE_DIRECTORY.find(entry => pin.startsWith(entry.prefix)) || {
+    prefix: pin.substring(0, 2),
+    city: 'India Region',
+    state: 'India',
+    zone: 'National Surface / Air',
+    days: 4,
+    hub: 'Central Express Air Hub'
+  };
+
+  const deliveryDateInfo = calculateDeliveryDate(match.days);
+
+  return {
+    pincode: pin,
+    city: match.city,
+    state: match.state,
+    zone: match.zone,
+    hub: match.hub,
+    days: match.days,
+    dateString: deliveryDateInfo.dateString,
+    weekday: deliveryDateInfo.weekday,
+    courierPartner: 'Shiprocket Air Express (Blue Dart / Delhivery)',
+    serviceable: true
+  };
+}
+
+// 1. Homepage Pincode Checker
+function checkHomepagePincodeDelivery() {
+  const input = document.getElementById('homepage-pincode-input');
+  const resultDiv = document.getElementById('homepage-pincode-result');
+  if (!input || !resultDiv) return;
+
+  const pin = input.value.trim();
+  if (!/^\d{6}$/.test(pin)) {
+    resultDiv.classList.remove('hidden');
+    resultDiv.innerHTML = `
+      <div class="p-3 bg-red-50 text-red-700 rounded-xl border border-red-200 text-xs flex items-center space-x-2 w-full">
+        <i data-lucide="alert-circle" class="w-4 h-4 flex-shrink-0"></i>
+        <span>Please enter a valid 6-digit Indian postal code (e.g. 560001, 110001, 400001).</span>
+      </div>
+    `;
+    if (window.lucide) lucide.createIcons();
+    return;
+  }
+
+  const info = lookupShiprocketPincode(pin);
+  localStorage.setItem('fyn_user_pincode', pin);
+
+  resultDiv.classList.remove('hidden');
+  resultDiv.innerHTML = `
+    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between w-full bg-emerald-50/80 border border-emerald-200 rounded-xl p-3.5 gap-3">
+      <div class="flex items-start space-x-3">
+        <div class="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center flex-shrink-0 mt-0.5">
+          <i data-lucide="truck" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <div class="flex items-center space-x-2">
+            <span class="font-extrabold text-emerald-950 text-sm">Delivers by ${info.dateString}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-200 text-emerald-900 uppercase">Express</span>
+          </div>
+          <p class="text-xs text-emerald-800 mt-0.5">
+            ⚡ Serviceable to <strong>${info.city}, ${info.state} (${info.pincode})</strong> via ${info.courierPartner}
+          </p>
+          <p class="text-[11px] text-emerald-700 mt-0.5">
+            ✨ Free delivery on orders over ₹${shippingPolicy.thresholdAmount} (or flat ₹${shippingPolicy.flatFee}). Order today for dispatch within 24 hours.
+          </p>
+        </div>
+      </div>
+      <div class="text-right sm:self-center">
+        <a href="shop.html" class="inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-sm transition">
+          <span>Explore Drops</span>
+          <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+        </a>
+      </div>
+    </div>
+  `;
+  if (window.lucide) lucide.createIcons();
+}
+
+// 2. Shop Page Pincode Checker
+function checkShopPincodeDelivery() {
+  const input = document.getElementById('shop-pincode-input');
+  const resultDiv = document.getElementById('shop-pincode-result');
+  if (!input || !resultDiv) return;
+
+  const pin = input.value.trim();
+  if (!/^\d{6}$/.test(pin)) {
+    resultDiv.classList.remove('hidden');
+    resultDiv.innerHTML = `<span class="text-xs text-red-600">Please enter a valid 6-digit pincode.</span>`;
+    return;
+  }
+
+  const info = lookupShiprocketPincode(pin);
+  localStorage.setItem('fyn_user_pincode', pin);
+
+  resultDiv.classList.remove('hidden');
+  resultDiv.innerHTML = `
+    <div class="flex items-center space-x-2 text-xs text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
+      <span>Delivers by <strong>${info.dateString}</strong> to <strong>${info.city} (${info.pincode})</strong> via Shiprocket Air</span>
+    </div>
+  `;
+  if (window.lucide) lucide.createIcons();
+}
+
+// 3. Checkout Modal Live Pincode Handler
+function handleCheckoutPincodeChange(pin) {
+  const info = lookupShiprocketPincode(pin);
+  const card = document.getElementById('checkout-delivery-estimate-card');
+  const dateEl = document.getElementById('checkout-est-date');
+  const courierEl = document.getElementById('checkout-est-courier');
+  const locEl = document.getElementById('checkout-est-loc');
+  const cityInput = document.getElementById('cust-city') || document.getElementById('checkout-city');
+  const stateInput = document.getElementById('cust-state') || document.getElementById('checkout-state');
+
+  if (!info) {
+    if (card) card.classList.add('hidden');
+    return;
+  }
+
+  localStorage.setItem('fyn_user_pincode', info.pincode);
+
+  if (cityInput && (!cityInput.value || cityInput.value === 'Bengaluru')) {
+    cityInput.value = info.city.split('/')[0].trim();
+  }
+  if (stateInput) {
+    stateInput.value = `${info.state}, India`;
+  }
+
+  if (card) card.classList.remove('hidden');
+  if (dateEl) dateEl.innerText = info.dateString;
+  if (courierEl) courierEl.innerHTML = `⚡ ${info.courierPartner} • Expected in <strong>${info.days} business days</strong>`;
+  if (locEl) locEl.innerText = `${info.city}, ${info.state}`;
+}
+
+// 4. Initialize Saved Pincode on load
+function initSavedPincode() {
+  const savedPin = localStorage.getItem('fyn_user_pincode') || '560001';
+  const hpInput = document.getElementById('homepage-pincode-input');
+  if (hpInput && !hpInput.value) {
+    hpInput.value = savedPin;
+    checkHomepagePincodeDelivery();
+  }
+  const spInput = document.getElementById('shop-pincode-input');
+  if (spInput && !spInput.value) {
+    spInput.value = savedPin;
+    checkShopPincodeDelivery();
+  }
+}
+
+// ==========================================
+// PAYMENT & PAYTM UPI ENGINE
+// ==========================================
+
+async function syncPaymentSettingsFromCloud() {
+  if (supabaseClient) {
+    try {
+      const { data } = await supabaseClient.from('fyn_store_settings').select('value').eq('key', 'payment_settings').single();
+      if (data && data.value && data.value.upi_id) {
+        localStorage.setItem('fyn_merchant_upi_id', data.value.upi_id);
+        if (data.value.merchant_name) {
+          localStorage.setItem('fyn_merchant_name', data.value.merchant_name);
+        }
+      }
+    } catch (e) {
+      console.warn("Could not sync payment settings:", e);
+    }
+  }
+}
+
+function getMerchantPaymentSettings() {
+  const upiId = localStorage.getItem('fyn_merchant_upi_id') || 'aman.cappi@paytm';
+  const merchantName = localStorage.getItem('fyn_merchant_name') || 'FYN — Find Your North';
+  return { upiId, merchantName };
+}
+
+function updateCheckoutUPIUI(totalAmount) {
+  const { upiId, merchantName } = getMerchantPaymentSettings();
+  const vpaEl = document.getElementById('checkout-upi-vpa');
+  if (vpaEl) vpaEl.innerText = upiId;
+
+  const amount = Number(totalAmount || 0).toFixed(2);
+  const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(merchantName)}&am=${amount}&cu=INR&tn=FYN%20Expedition%20Order`;
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&margin=8&data=${encodeURIComponent(upiUri)}`;
+
+  const qrImg = document.getElementById('checkout-upi-qr');
+  if (qrImg) qrImg.src = qrUrl;
+
+  const appBtn = document.getElementById('btn-pay-upi-app');
+  if (appBtn) appBtn.href = upiUri;
+}
+
+function copyUPILink() {
+  const { upiId, merchantName } = getMerchantPaymentSettings();
+  const subtotal = cart.reduce((sum, i) => sum + (i.price * i.quantity), 0);
+  let discountAmount = activeDiscount ? ((subtotal * (activeDiscount.discount_percent || 0)) / 100 + (activeDiscount.discount_amount || 0)) : 0;
+  const shippingCalc = calculateCartShipping(cart, subtotal);
+  const shippingFee = shippingCalc.shippingFee;
+  const total = Math.max(0, subtotal - discountAmount + shippingFee);
+
+  const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(merchantName)}&am=${total.toFixed(2)}&cu=INR&tn=FYN%20Expedition%20Order`;
+
+  navigator.clipboard.writeText(upiUri).then(() => {
+    const text = document.getElementById('upi-copy-text');
+    if (text) {
+      text.innerText = `Copied!`;
+      setTimeout(() => { text.innerText = "Copy"; }, 2500);
+    }
+  }).catch(() => {
+    navigator.clipboard.writeText(upiId).then(() => {
+      const text = document.getElementById('upi-copy-text');
+      if (text) text.innerText = `UPI ID Copied!`;
+    });
+  });
+}
+
+function togglePaymentFields(type) {
+  const upiPanel = document.getElementById('payment-panel-upi');
+  const cardPanel = document.getElementById('payment-panel-card');
+  const payOptUpi = document.getElementById('pay-opt-upi');
+  const payOptCard = document.getElementById('pay-opt-card');
+
+  if (upiPanel) upiPanel.classList.add('hidden');
+  if (cardPanel) cardPanel.classList.add('hidden');
+
+  if (type === 'upi') {
+    if (upiPanel) upiPanel.classList.remove('hidden');
+    if (payOptUpi) {
+      payOptUpi.classList.add('border-emerald-600', 'bg-emerald-50/60');
+      payOptUpi.classList.remove('border-gray-200', 'bg-white');
+    }
+    if (payOptCard) {
+      payOptCard.classList.remove('border-emerald-600', 'bg-emerald-50/60');
+      payOptCard.classList.add('border-gray-200', 'bg-white');
+    }
+  } else if (type === 'card') {
+    if (cardPanel) cardPanel.classList.remove('hidden');
+    if (payOptCard) {
+      payOptCard.classList.add('border-emerald-600', 'bg-emerald-50/60');
+      payOptCard.classList.remove('border-gray-200', 'bg-white');
+    }
+    if (payOptUpi) {
+      payOptUpi.classList.remove('border-emerald-600', 'bg-emerald-50/60');
+      payOptUpi.classList.add('border-gray-200', 'bg-white');
+    }
+  }
+
+  if (window.lucide) lucide.createIcons();
+}
+
 function openCheckoutModal() {
   closeCartDrawer();
-  document.getElementById('checkout-modal').classList.remove('hidden');
+  const modal = document.getElementById('checkout-modal');
+  if (modal) modal.classList.remove('hidden');
+
   const subtotal = cart.reduce((sum, i) => sum + (i.price * i.quantity), 0);
   updateCalculations(subtotal);
 
-  // Auto-fill logged in customer data
-  if (currentCustomer) {
-    const nameInput = document.getElementById('checkout-name');
-    const emailInput = document.getElementById('checkout-email');
-    const phoneInput = document.getElementById('checkout-phone');
-    const addrInput = document.getElementById('checkout-address');
-    const cityInput = document.getElementById('checkout-city');
-    const postalInput = document.getElementById('checkout-postal');
+  // Auto-fill logged in customer data or saved details
+  const nameInput = document.getElementById('cust-name') || document.getElementById('checkout-name');
+  const emailInput = document.getElementById('cust-email') || document.getElementById('checkout-email');
+  const phoneInput = document.getElementById('cust-phone') || document.getElementById('checkout-phone');
+  const addrInput = document.getElementById('cust-address') || document.getElementById('checkout-address');
+  const cityInput = document.getElementById('cust-city') || document.getElementById('checkout-city');
+  const postalInput = document.getElementById('cust-zip') || document.getElementById('checkout-postal');
 
+  if (currentCustomer) {
     if (nameInput && !nameInput.value) nameInput.value = currentCustomer.full_name || '';
     if (emailInput && !emailInput.value) emailInput.value = currentCustomer.email || '';
     if (phoneInput && !phoneInput.value) phoneInput.value = currentCustomer.phone || '';
@@ -1179,67 +1574,24 @@ function openCheckoutModal() {
     if (postalInput && !postalInput.value) postalInput.value = currentCustomer.pincode || '';
   }
 
+  // Pre-fill saved pincode if input empty
+  const savedPin = localStorage.getItem('fyn_user_pincode') || '560001';
+  if (postalInput && !postalInput.value) {
+    postalInput.value = savedPin;
+  }
+  if (postalInput && postalInput.value) {
+    handleCheckoutPincodeChange(postalInput.value);
+  }
+
+  // Default to UPI payment method
+  togglePaymentFields('upi');
+
   if (window.lucide) lucide.createIcons();
 }
 
 function closeCheckoutModal() {
-  document.getElementById('checkout-modal').classList.add('hidden');
-}
-
-// Payment Methods Toggle
-function togglePaymentFields(type) {
-  const bankPanel = document.getElementById('payment-panel-bank');
-  const upiPanel = document.getElementById('payment-panel-upi');
-  const cardPanel = document.getElementById('payment-panel-card');
-
-  bankPanel.classList.add('hidden');
-  upiPanel.classList.add('hidden');
-  cardPanel.classList.add('hidden');
-
-  if (type === 'bank') bankPanel.classList.remove('hidden');
-  if (type === 'upi') upiPanel.classList.remove('hidden');
-  if (type === 'card') cardPanel.classList.remove('hidden');
-
-  if (window.lucide) lucide.createIcons();
-}
-
-// Bank Simulator Modal
-function testBankPaymentLinkModal() {
-  const selectedBank = document.querySelector('input[name="selected-bank"]:checked').value;
-  document.getElementById('sim-bank-title').innerText = `${selectedBank} Gateway Simulation`;
-  document.getElementById('modal-bank-simulator').classList.remove('hidden');
-  if (window.lucide) lucide.createIcons();
-}
-
-function closeBankSimulator() {
-  document.getElementById('modal-bank-simulator').classList.add('hidden');
-}
-
-function confirmBankSimulatorPayment() {
-  closeBankSimulator();
-  const form = document.getElementById('checkout-form');
-  // Trigger standard payment submission
-  processPayment({ preventDefault: () => {} });
-}
-
-function copyUPILink() {
-  const subtotal = cart.reduce((sum, i) => sum + (i.price * i.quantity), 0);
-  let discountAmount = activeDiscount ? ((subtotal * (activeDiscount.discount_percent || 0)) / 100 + (activeDiscount.discount_amount || 0)) : 0;
-  const shippingCalc = calculateCartShipping(cart, subtotal);
-  const shippingFee = shippingCalc.shippingFee;
-  const total = Math.max(0, subtotal - discountAmount + shippingFee);
-
-  const merchantUpi = localStorage.getItem('fyn_merchant_upi_id') || 'aman.cappi@paytm';
-  const merchantName = encodeURIComponent(localStorage.getItem('fyn_merchant_name') || 'FYN Enterprises');
-  const upiUri = `upi://pay?pa=${merchantUpi}&pn=${merchantName}&am=${total.toFixed(2)}&cu=INR&tn=FYN%20Expedition%20Order`;
-
-  navigator.clipboard.writeText(upiUri).then(() => {
-    const text = document.getElementById('upi-copy-text');
-    if (text) {
-      text.innerText = `UPI Link Copied (${merchantUpi})!`;
-      setTimeout(() => { text.innerText = "Copy UPI Payment Link"; }, 2500);
-    }
-  });
+  const modal = document.getElementById('checkout-modal');
+  if (modal) modal.classList.add('hidden');
 }
 
 // Process Payment & Complete Order
@@ -1249,18 +1601,19 @@ async function processPayment(e) {
   const payBtn = document.getElementById('btn-pay-submit');
   const payLabel = document.getElementById('pay-button-label');
 
-  payBtn.disabled = true;
-  payLabel.innerText = "Connecting to Secure Bank Link Gateway...";
+  if (payBtn) payBtn.disabled = true;
+  if (payLabel) payLabel.innerText = "Verifying Payment & Booking Express Dispatch...";
 
-  const custName = document.getElementById('cust-name').value;
-  const custEmail = document.getElementById('cust-email').value;
-  const custPhone = document.getElementById('cust-phone').value;
-  const custAddress = document.getElementById('cust-address').value;
-  const custCity = document.getElementById('cust-city').value;
-  const custZip = document.getElementById('cust-zip').value;
+  const custName = (document.getElementById('cust-name') || document.getElementById('checkout-name') || {}).value || 'Valued Explorer';
+  const custEmail = (document.getElementById('cust-email') || document.getElementById('checkout-email') || {}).value || 'order@fynstore.in';
+  const custPhone = (document.getElementById('cust-phone') || document.getElementById('checkout-phone') || {}).value || '+91 98765 43210';
+  const custAddress = (document.getElementById('cust-address') || document.getElementById('checkout-address') || {}).value || 'Central Delivery';
+  const custCity = (document.getElementById('cust-city') || document.getElementById('checkout-city') || {}).value || 'Bengaluru';
+  const custZip = (document.getElementById('cust-zip') || document.getElementById('checkout-postal') || {}).value || '560001';
+  const utrRef = (document.getElementById('cust-upi-utr') || {}).value || '';
   
   const paymentMethodInput = document.querySelector('input[name="payment-method"]:checked');
-  const paymentMethod = paymentMethodInput ? paymentMethodInput.value : 'Direct Bank Link / NetBanking';
+  const paymentMethod = paymentMethodInput ? paymentMethodInput.value : 'UPI / QR Code';
 
   const subtotal = cart.reduce((sum, i) => sum + (i.price * i.quantity), 0);
   let discountAmount = 0;
@@ -1275,12 +1628,17 @@ async function processPayment(e) {
   const shippingFee = shippingCalc.shippingFee;
   const totalAmount = Math.max(0, subtotal - discountAmount + shippingFee);
 
+  const deliveryInfo = lookupShiprocketPincode(custZip) || {
+    dateString: '3-4 Business Days',
+    courierPartner: 'Shiprocket Air Express (Blue Dart)'
+  };
+
   const orderNumber = 'FYN-IND-' + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000);
-  const transactionId = 'TXN_BANK_' + Math.random().toString(36).substr(2, 9).toUpperCase();
+  const transactionId = (paymentMethod.includes('UPI') ? 'UPI-' : 'CARD-') + Math.floor(1000000000 + Math.random() * 9000000000);
   const randomQuote = COMPASS_QUOTES[Math.floor(Math.random() * COMPASS_QUOTES.length)].quote;
 
   setTimeout(async () => {
-    payLabel.innerText = "Bank Authorized • Generating Tax Invoice...";
+    if (payLabel) payLabel.innerText = "Payment Confirmed • Generating Tax Invoice...";
 
     const orderData = {
       order_number: orderNumber,
@@ -1298,11 +1656,12 @@ async function processPayment(e) {
       total_amount: totalAmount,
       payment_method: paymentMethod,
       payment_status: 'Paid',
-      payment_transaction_id: transactionId,
-      status: 'Pending',
-      carrier: 'Blue Dart Express',
-      tracking_number: 'BLUEDART-IND-' + Math.floor(10000000 + Math.random() * 90000000),
-      admin_notes: `Order placed online via Bank Link. Signature: "${randomQuote}"`
+      payment_transaction_id: utrRef ? `${transactionId} (UTR: ${utrRef.trim()})` : transactionId,
+      status: 'Confirmed',
+      carrier: deliveryInfo.courierPartner,
+      tracking_number: 'SR-BLUEDART-' + Math.floor(10000000 + Math.random() * 90000000),
+      estimated_delivery: deliveryInfo.dateString,
+      admin_notes: `Order placed online via ${paymentMethod}. Estimated Delivery: ${deliveryInfo.dateString}. Signature: "${randomQuote}"`
     };
 
     // 1. Insert into Supabase

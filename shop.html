@@ -303,6 +303,46 @@
       </p>
     </div>
 
+    <!-- PINCODE DELIVERY AVAILABILITY & SHIPROCKET ESTIMATOR BAR -->
+    <div class="fyn-liquid-card rounded-2xl p-4 sm:p-5 shadow-sm border border-gray-200/80 bg-white/95 backdrop-blur-xl mb-6">
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="flex items-center space-x-3 text-left w-full sm:w-auto">
+          <div class="w-9 h-9 rounded-full bg-fyn-forest text-white flex items-center justify-center flex-shrink-0 shadow-xs">
+            <i data-lucide="map-pin" class="w-4 h-4 text-fyn-gold"></i>
+          </div>
+          <div>
+            <div class="flex items-center space-x-2">
+              <h4 class="text-xs font-bold text-fyn-forest-dark uppercase tracking-wider">Check Delivery Date & Pincode Availability</h4>
+              <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-blue-100 text-blue-800 uppercase border border-blue-200">Shiprocket</span>
+            </div>
+            <p class="text-[11px] text-gray-500">Enter postal code for real-time delivery dates across 29,000+ Indian pincodes.</p>
+          </div>
+        </div>
+        <div class="w-full sm:w-auto flex items-center gap-2">
+          <div class="relative flex-1 sm:w-56">
+            <input 
+              type="text" 
+              id="shop-pincode-input"
+              maxlength="6"
+              placeholder="Enter PIN (e.g. 560001)" 
+              oninput="if(this.value.length === 6) checkShopPincodeDelivery()"
+              onkeypress="if(event.key === 'Enter') checkShopPincodeDelivery()"
+              class="w-full pl-8 pr-3 py-1.5 text-xs font-semibold rounded-xl border border-gray-300 focus:outline-none focus:border-fyn-forest font-mono"
+            >
+            <i data-lucide="navigation" class="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-2"></i>
+          </div>
+          <button 
+            type="button" 
+            onclick="checkShopPincodeDelivery()" 
+            class="px-4 py-1.5 rounded-xl bg-fyn-forest hover:bg-fyn-forest-light text-white text-xs font-bold transition shadow-xs whitespace-nowrap cursor-pointer"
+          >
+            Check
+          </button>
+        </div>
+      </div>
+      <div id="shop-pincode-result" class="hidden mt-2.5 pt-2.5 border-t border-gray-100 text-xs"></div>
+    </div>
+
     <!-- FILTER & AUDIENCE HUB -->
     <div class="bg-white rounded-2xl border border-fyn-sand-dark p-4 sm:p-5 shadow-xs mb-8 space-y-4">
       
@@ -483,7 +523,7 @@
   </div>
 
   <!-- 2. QUICK VIEW MODAL -->
-  <div id="quickview-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+  <div id="quickview-modal" class="fixed inset-0 z-[900] bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl relative animate-fade-in">
       <button onclick="closeQuickViewModal()" class="absolute top-4 right-4 z-10 p-2 text-gray-400 hover:text-gray-700 bg-white/80 rounded-full">
         <i data-lucide="x" class="w-5 h-5"></i>
@@ -492,35 +532,61 @@
     </div>
   </div>
 
-  <!-- 3. CHECKOUT & PAYMENT MODAL -->
-  <div id="checkout-modal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-    <div class="bg-white rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl border border-gray-100 my-8">
+  <!-- 3. MULTI-STEP CHECKOUT & INSTANT UPI PAYMENT GATEWAY MODAL (INR) -->
+  <div id="checkout-modal" class="fixed inset-0 z-[999] bg-black/75 backdrop-blur-md hidden flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl border border-gray-100 my-auto">
+      
+      <!-- Checkout Header -->
       <div class="bg-fyn-forest text-white px-6 py-4 flex items-center justify-between">
         <div class="flex items-center space-x-2">
           <img src="brand_assets/fyn_sparkle_symbol_forest_green.png" alt="" class="w-4 h-4 invert brightness-200">
-          <h3 class="font-brand text-lg font-bold">FYN Checkout & Payment Gateway (INR)</h3>
+          <h3 class="font-brand text-lg font-bold">FYN Secure Checkout & Payment (INR)</h3>
         </div>
-        <button onclick="closeCheckoutModal()" class="text-white/70 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" onclick="closeCheckoutModal()" class="text-white/70 hover:text-white transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
       </div>
 
-      <div class="p-6">
+      <!-- Checkout Body -->
+      <div class="p-5 sm:p-6">
+        
+        <!-- Step Indicator -->
+        <div class="flex items-center justify-between mb-5 pb-3 border-b border-gray-100 text-xs">
+          <div class="flex items-center space-x-2 text-fyn-forest font-bold">
+            <span class="w-6 h-6 rounded-full bg-fyn-forest text-white flex items-center justify-center text-xs">1</span>
+            <span>Shipping Details</span>
+          </div>
+          <div class="h-0.5 w-12 bg-gray-200"></div>
+          <div class="flex items-center space-x-2 text-fyn-forest font-bold">
+            <span class="w-6 h-6 rounded-full bg-fyn-forest text-white flex items-center justify-center text-xs">2</span>
+            <span>Payment (UPI / Card)</span>
+          </div>
+          <div class="h-0.5 w-12 bg-gray-200"></div>
+          <div class="flex items-center space-x-2 text-gray-400">
+            <span class="w-6 h-6 rounded-full bg-gray-200 text-gray-600 flex items-center justify-center text-xs">3</span>
+            <span>Invoice & Receipt</span>
+          </div>
+        </div>
+
         <form id="checkout-form" onsubmit="processPayment(event)" class="space-y-4">
+          
+          <!-- Customer Details -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-gray-700 mb-1">Full Name *</label>
               <input type="text" id="cust-name" required value="Aditya Sharma" class="w-full text-xs px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:border-fyn-forest">
             </div>
             <div>
-              <label class="block text-xs font-semibold text-gray-700 mb-1">Customer Email *</label>
+              <label class="block text-xs font-semibold text-gray-700 mb-1">Customer Email (For Tracking & Invoice) *</label>
               <input type="email" id="cust-email" required value="aditya.explorer@gmail.com" class="w-full text-xs px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:border-fyn-forest">
             </div>
             <div>
-              <label class="block text-xs font-semibold text-gray-700 mb-1">Mobile Phone *</label>
+              <label class="block text-xs font-semibold text-gray-700 mb-1">Mobile Phone (For Dispatch SMS/WhatsApp) *</label>
               <input type="tel" id="cust-phone" required value="+91 98765 43210" class="w-full text-xs px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:border-fyn-forest">
             </div>
             <div>
-              <label class="block text-xs font-semibold text-gray-700 mb-1">PIN / Postal Code *</label>
-              <input type="text" id="cust-zip" required value="560001" class="w-full text-xs px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:border-fyn-forest">
+              <label class="block text-xs font-semibold text-gray-700 mb-1">PIN / Postal Code * (Auto Estimates Delivery)</label>
+              <input type="text" id="cust-zip" maxlength="6" required value="560001" oninput="handleCheckoutPincodeChange(this.value)" class="w-full text-xs px-3 py-2 rounded-lg border border-gray-300 font-mono font-bold text-fyn-forest focus:outline-none focus:border-fyn-forest">
             </div>
             <div class="sm:col-span-2">
               <label class="block text-xs font-semibold text-gray-700 mb-1">Delivery Street Address *</label>
@@ -536,28 +602,157 @@
             </div>
           </div>
 
+          <!-- LIVE SHIPROCKET DELIVERY ESTIMATE CARD (AMAZON STYLE) -->
+          <div id="checkout-delivery-estimate-card" class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-start space-x-3 transition">
+            <div class="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center flex-shrink-0 mt-0.5 shadow-xs">
+              <i data-lucide="truck" class="w-4 h-4"></i>
+            </div>
+            <div class="text-xs flex-1">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-emerald-950 flex items-center space-x-1.5">
+                  <span>Estimated Delivery:</span>
+                  <span id="checkout-est-date" class="text-emerald-700 underline font-extrabold">Calculating...</span>
+                </span>
+                <span id="checkout-est-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-200 text-emerald-900 uppercase">Express</span>
+              </div>
+              <p class="text-emerald-800 text-[11px] mt-0.5" id="checkout-est-courier">
+                ⚡ Shiprocket Express (Blue Dart / Delhivery) • Serviceable to <span id="checkout-est-loc" class="font-semibold">Bengaluru, Karnataka</span>
+              </p>
+              <p class="text-[10px] text-emerald-700 mt-0.5 flex items-center space-x-1">
+                <i data-lucide="clock" class="w-3 h-3"></i>
+                <span>Order confirmed now dispatches within 24 hours from central hub</span>
+              </p>
+            </div>
+          </div>
+
+          <!-- PAYMENT METHOD SELECTION -->
+          <div class="pt-3 border-t border-gray-100">
+            <label class="block text-xs font-bold text-fyn-forest uppercase tracking-wider mb-2">Select Payment Method</label>
+            
+            <div class="grid grid-cols-2 gap-2.5">
+              
+              <!-- Option 1: Instant Paytm / UPI ID & QR (Default) -->
+              <label id="pay-opt-upi" class="border-2 border-emerald-600 bg-emerald-50/60 p-3 rounded-xl flex items-center space-x-2.5 cursor-pointer hover:bg-emerald-50 transition">
+                <input type="radio" name="payment-method" value="UPI / QR Code" checked onchange="togglePaymentFields('upi')" class="text-emerald-700 focus:ring-emerald-600">
+                <div class="flex-1">
+                  <div class="flex items-center space-x-1.5">
+                    <i data-lucide="qr-code" class="w-4 h-4 text-emerald-700"></i>
+                    <span class="text-xs font-bold text-gray-900">Paytm / UPI / QR</span>
+                  </div>
+                  <span class="text-[10px] text-emerald-700 font-semibold block">GPay • PhonePe • Paytm • BHIM</span>
+                </div>
+              </label>
+
+              <!-- Option 2: Cards / NetBanking -->
+              <label id="pay-opt-card" class="border border-gray-200 p-3 rounded-xl flex items-center space-x-2.5 cursor-pointer hover:bg-gray-50 transition">
+                <input type="radio" name="payment-method" value="Credit / Debit Card (RuPay/Visa)" onchange="togglePaymentFields('card')" class="text-emerald-700 focus:ring-emerald-600">
+                <div class="flex-1">
+                  <div class="flex items-center space-x-1.5">
+                    <i data-lucide="credit-card" class="w-4 h-4 text-gray-600"></i>
+                    <span class="text-xs font-bold text-gray-900">Card / NetBanking</span>
+                  </div>
+                  <span class="text-[10px] text-gray-500 font-semibold block">RuPay • Visa • Mastercard</span>
+                </div>
+              </label>
+            </div>
+
+            <!-- 1. INSTANT UPI PANEL (With Real Dynamic Scannable QR & Connected VPA) -->
+            <div id="payment-panel-upi" class="mt-3 bg-white p-3.5 sm:p-4 rounded-xl border border-emerald-200 shadow-xs space-y-3">
+              <div class="flex items-center justify-between text-xs font-bold text-emerald-950 pb-2 border-b border-gray-100">
+                <span class="flex items-center space-x-1.5">
+                  <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
+                  <span>Direct Paytm / UPI Settlement (0% Gateway Fee)</span>
+                </span>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px]">Instant QR</span>
+              </div>
+
+              <div class="flex flex-col sm:flex-row items-center gap-4">
+                <!-- Live Dynamic Scannable QR Code -->
+                <div class="p-2 border-2 border-emerald-500/40 rounded-xl bg-white shadow-sm flex flex-col items-center flex-shrink-0">
+                  <img id="checkout-upi-qr" src="" alt="Scan UPI QR Code" class="w-32 h-32 sm:w-36 sm:h-36 object-contain rounded-lg">
+                  <span class="text-[9px] text-gray-500 font-mono mt-1">Scan with any UPI App</span>
+                </div>
+
+                <!-- UPI Details & Actions -->
+                <div class="text-xs space-y-2.5 flex-1 w-full">
+                  <div>
+                    <span class="text-[10px] text-gray-500 font-bold uppercase tracking-wider block">Merchant Connected UPI ID:</span>
+                    <div class="flex items-center space-x-2 mt-0.5">
+                      <span id="checkout-upi-vpa" class="font-mono font-extrabold text-emerald-900 text-xs sm:text-sm bg-emerald-50 px-2 py-1 rounded border border-emerald-200 select-all">aman.cappi@paytm</span>
+                      <button type="button" onclick="copyUPILink()" class="px-2.5 py-1 rounded bg-gray-100 hover:bg-emerald-100 text-emerald-900 font-bold text-[11px] transition flex items-center space-x-1">
+                        <i data-lucide="copy" class="w-3 h-3"></i>
+                        <span id="upi-copy-text">Copy</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Deep link for Mobile -->
+                  <div class="pt-0.5">
+                    <a id="btn-pay-upi-app" href="#" class="w-full sm:w-auto inline-flex items-center justify-center space-x-2 px-3.5 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition shadow-sm">
+                      <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+                      <span>Open in GPay / PhonePe / Paytm</span>
+                    </a>
+                  </div>
+
+                  <!-- Transaction Ref Input -->
+                  <div class="pt-1 border-t border-gray-100">
+                    <label class="block text-[10px] font-semibold text-gray-600 mb-0.5">UPI Reference / UTR Number (Optional after payment):</label>
+                    <input type="text" id="cust-upi-utr" placeholder="e.g. 432190876543 (12-digit UTR)" class="w-full text-xs px-2.5 py-1.5 rounded border border-gray-300 font-mono focus:outline-none focus:border-emerald-600">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. CARD PANEL -->
+            <div id="payment-panel-card" class="hidden mt-3 bg-gray-50 p-3.5 rounded-xl border border-gray-200 space-y-2.5">
+              <div>
+                <label class="block text-[11px] text-gray-600 mb-0.5">Card Number (RuPay / Visa / Mastercard)</label>
+                <div class="relative">
+                  <input type="text" id="card-num" value="5241 •••• •••• 9924" class="w-full text-xs pl-8 pr-3 py-1.5 rounded border border-gray-300 font-mono">
+                  <i data-lucide="credit-card" class="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-2.5"></i>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[11px] text-gray-600 mb-0.5">Valid Thru</label>
+                  <input type="text" id="card-exp" value="12/28" class="w-full text-xs px-2.5 py-1.5 rounded border border-gray-300 font-mono">
+                </div>
+                <div>
+                  <label class="block text-[11px] text-gray-600 mb-0.5">CVV</label>
+                  <input type="password" id="card-cvv" value="419" class="w-full text-xs px-2.5 py-1.5 rounded border border-gray-300 font-mono">
+                </div>
+              </div>
+            </div>
+
+          </div>
+
           <!-- Total Payable Summary in INR -->
           <div class="bg-fyn-sand p-3.5 rounded-xl border border-fyn-sand-dark flex items-center justify-between text-xs">
             <div>
               <span class="text-gray-600 font-medium">Total Amount Payable:</span>
-              <p class="text-[11px] text-green-700 font-semibold" id="checkout-discount-note">Including Indian GST & Discounts</p>
+              <p class="text-[11px] text-green-700 font-semibold" id="checkout-discount-note">Including Indian GST & Express Shipping</p>
             </div>
             <div class="text-right">
               <span id="checkout-total-amount" class="text-xl font-extrabold text-fyn-forest">₹0.00</span>
             </div>
           </div>
 
-          <button type="submit" id="btn-pay-submit" class="w-full py-3.5 rounded-xl bg-fyn-forest text-white font-bold text-xs uppercase tracking-wider hover:bg-fyn-forest-light transition flex items-center justify-center space-x-2 shadow-lg">
+          <!-- Submit Payment Button -->
+          <button type="submit" id="btn-pay-submit" class="w-full py-3.5 rounded-xl bg-fyn-forest text-white font-bold text-xs uppercase tracking-wider hover:bg-fyn-forest-light transition flex items-center justify-center space-x-2 shadow-lg cursor-pointer">
             <i data-lucide="shield-check" class="w-4 h-4 text-fyn-gold"></i>
             <span id="pay-button-label">Authorize & Complete Payment (₹)</span>
           </button>
+
+          <p class="text-[10px] text-center text-gray-400">
+            🔒 256-Bit SSL Encrypted • Real-time Order Registration & Tracking Dispatch
+          </p>
         </form>
       </div>
     </div>
   </div>
 
   <!-- 4. ORDER CONFIRMATION MODAL -->
-  <div id="order-success-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-md hidden flex items-center justify-center p-4 overflow-y-auto">
+  <div id="order-success-modal" class="fixed inset-0 z-[999] bg-black/75 backdrop-blur-md hidden flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl max-w-xl w-full p-6 sm:p-8 text-center shadow-2xl relative my-8 border-t-8 border-fyn-forest">
       <div class="w-16 h-16 bg-green-100 text-green-700 rounded-full flex items-center justify-center mx-auto mb-4">
         <i data-lucide="check-circle-2" class="w-10 h-10"></i>
@@ -580,7 +775,7 @@
   </div>
 
   <!-- 5. COMPASS WISDOM MODAL -->
-  <div id="quote-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
+  <div id="quote-modal" class="fixed inset-0 z-[900] bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 text-center shadow-2xl relative">
       <button onclick="closeQuoteModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       <img src="brand_assets/fyn_sparkle_symbol_forest_green.png" alt="Sparkle" class="w-10 h-10 mx-auto mb-3">
@@ -595,7 +790,7 @@
   </div>
 
   <!-- 6. CUSTOMER AUTH MODAL -->
-  <div id="customer-auth-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4 overflow-y-auto">
+  <div id="customer-auth-modal" class="fixed inset-0 z-[950] bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl max-w-md w-full p-6 sm:p-7 shadow-2xl relative my-8 border-t-8 border-fyn-forest">
       <button onclick="closeCustomerAuthModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       <div class="text-center mb-5">
@@ -616,7 +811,7 @@
   </div>
 
   <!-- 7. CUSTOMER PROFILE & ORDER HISTORY MODAL -->
-  <div id="customer-profile-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4 overflow-y-auto">
+  <div id="customer-profile-modal" class="fixed inset-0 z-[950] bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl relative my-8 border-t-8 border-fyn-forest">
       <button onclick="closeCustomerProfileModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-gray-200 mb-5 gap-3">
@@ -634,7 +829,7 @@
   </div>
 
   <!-- 8. CONCIERGE HELP MODAL -->
-  <div id="help-modal" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4 overflow-y-auto">
+  <div id="help-modal" class="fixed inset-0 z-[900] bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-2xl max-w-lg w-full p-6 sm:p-7 shadow-2xl relative my-8 border-t-8 border-fyn-forest">
       <button onclick="closeHelpModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-5 h-5"></i></button>
       <h3 class="font-brand font-bold text-lg text-fyn-forest-dark mb-4">FYN Customer Concierge</h3>

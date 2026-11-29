@@ -1583,13 +1583,6 @@ function closeCustomerOrdersModal() {
   const modal = document.getElementById('modal-customer-orders');
   if (modal) modal.classList.add('hidden');
 }
-  if (window.lucide) lucide.createIcons();
-}
-
-function closeCustomerOrdersModal() {
-  const modal = document.getElementById('modal-customer-orders');
-  if (modal) modal.classList.add('hidden');
-}
 async function confirmDeleteCustomerAccount(customerId, email, name) {
   const confirmed = confirm(`Are you sure you want to permanently delete the customer account for "${name}" (${email})?\n\nThis will remove their profile and member access from FYN Store.`);
   if (!confirmed) return;
@@ -3131,17 +3124,35 @@ async function triggerShiprocketAutoDispatch(orderId, orderNum, email, name) {
 // 9. PAYTM UPI & PAYMENT SETTINGS
 // ==========================================
 
-function loadPaymentSettings() {
-  const upiId = localStorage.getItem('fyn_merchant_upi_id') || 'aman.cappi@paytm';
-  const name = localStorage.getItem('fyn_merchant_name') || 'FYN — Find Your North';
-  const rzpKey = localStorage.getItem('fyn_razorpay_key') || '';
+async function loadPaymentSettings() {
+  let upiId = localStorage.getItem('fyn_merchant_upi_id');
+  let name = localStorage.getItem('fyn_merchant_name') || 'FYN — Find Your North';
+  let rzpKey = localStorage.getItem('fyn_razorpay_key') || '';
+
+  if (supabaseClient) {
+    try {
+      const { data } = await supabaseClient.from('fyn_store_settings').select('value').eq('key', 'payment_settings').single();
+      if (data && data.value && data.value.upi_id) {
+        upiId = data.value.upi_id;
+        if (data.value.merchant_name) name = data.value.merchant_name;
+        if (data.value.rzp_key) rzpKey = data.value.rzp_key;
+        localStorage.setItem('fyn_merchant_upi_id', upiId);
+        localStorage.setItem('fyn_merchant_name', name);
+        if (rzpKey) localStorage.setItem('fyn_razorpay_key', rzpKey);
+      }
+    } catch (e) {
+      console.warn("Could not load payment settings from cloud:", e);
+    }
+  }
+
+  upiId = upiId || 'aman.cappi@paytm';
 
   if (document.getElementById('cfg-merchant-upi-id')) document.getElementById('cfg-merchant-upi-id').value = upiId;
   if (document.getElementById('cfg-merchant-name')) document.getElementById('cfg-merchant-name').value = name;
   if (document.getElementById('cfg-razorpay-key')) document.getElementById('cfg-razorpay-key').value = rzpKey;
 }
 
-function saveUPIPaymentConfig() {
+async function saveUPIPaymentConfig() {
   const upiId = document.getElementById('cfg-merchant-upi-id').value.trim();
   const name = document.getElementById('cfg-merchant-name').value.trim();
   const rzpKey = document.getElementById('cfg-razorpay-key').value.trim();
@@ -3156,6 +3167,25 @@ function saveUPIPaymentConfig() {
   localStorage.setItem('fyn_merchant_name', name);
   if (rzpKey) localStorage.setItem('fyn_razorpay_key', rzpKey);
   if (rzpSecret) localStorage.setItem('fyn_razorpay_secret', rzpSecret);
+
+  // Sync directly to Supabase fyn_store_settings
+  if (supabaseClient) {
+    try {
+      await supabaseClient.from('fyn_store_settings').upsert({
+        key: 'payment_settings',
+        value: {
+          upi_id: upiId,
+          merchant_name: name,
+          rzp_key: rzpKey,
+          updated_at: new Date().toISOString()
+        },
+        updated_at: new Date().toISOString()
+      });
+      console.log("Payment settings persisted to Supabase:", upiId);
+    } catch (e) {
+      console.error("Failed to persist payment settings to Supabase:", e);
+    }
+  }
 
   alert(`Payment Settings Active!\n\nPaytm UPI ID "${upiId}" is now connected to FYN Store. Customer payments at checkout will direct funds directly into your account with 0% gateway fee.`);
 }
