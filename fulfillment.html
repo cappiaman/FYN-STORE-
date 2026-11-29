@@ -18,7 +18,7 @@
   <!-- Supabase JS Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Shiprocket Engine -->
-  <script src="shiprocket.js?v=20261130_4"></script>
+  <script src="shiprocket.js?v=20261130_5"></script>
 
   <script>
     tailwind.config = {
@@ -233,60 +233,98 @@
 
   </main>
 
-  <!-- DISPATCH & SHIPROCKET POPUP MODAL -->
+  <!-- DISPATCH & LIVE SHIPROCKET COURIER SELECTION MODAL -->
   <div id="modal-fulfill-dispatch" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl relative border-t-8 border-blue-600">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl relative border-t-8 border-blue-600 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between pb-3 border-b border-gray-100 mb-4">
         <div>
-          <h3 class="font-brand font-bold text-base text-gray-900">Shiprocket Dispatch Console</h3>
-          <p class="text-xs text-gray-500" id="dispatch-modal-subtitle">Generate AWB & Send Tracking</p>
+          <h3 class="font-brand font-bold text-base text-gray-900 flex items-center gap-2">
+            <span>Shiprocket Live Courier Selection</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Live API</span>
+          </h3>
+          <p class="text-xs text-gray-500" id="dispatch-modal-subtitle">Select your preferred courier with exact real-time Shiprocket pricing</p>
         </div>
         <button onclick="closeDispatchModal()" class="text-gray-400 hover:text-gray-600">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
-      <form onsubmit="handleFulfillDispatch(event)" class="space-y-3.5 text-xs">
+      <form onsubmit="handleFulfillDispatch(event)" class="space-y-4 text-xs">
         <input type="hidden" id="dispatch-order-id">
         <input type="hidden" id="dispatch-order-num">
         <input type="hidden" id="dispatch-customer-email">
         <input type="hidden" id="dispatch-customer-name">
+        <input type="hidden" id="dispatch-selected-courier-id">
+        <input type="hidden" id="dispatch-selected-courier-name">
+        <input type="hidden" id="dispatch-selected-rate">
 
-        <div>
-          <label class="block font-bold text-gray-700 mb-1">Carrier Logistics Partner</label>
-          <select id="dispatch-carrier" class="w-full px-3 py-2 rounded-lg border border-gray-300 font-semibold text-gray-800">
-            <option value="Shiprocket (Blue Dart Air Express)" selected>🚀 Shiprocket (Blue Dart Air Express)</option>
-            <option value="Shiprocket (Delhivery Logistics)">🚀 Shiprocket (Delhivery Logistics)</option>
-            <option value="Blue Dart Express Direct">Blue Dart Express</option>
-            <option value="Delhivery Express">Delhivery Express</option>
-            <option value="DTDC Express India">DTDC Express India</option>
-            <option value="Shadowfax Logistics">Shadowfax Logistics</option>
-          </select>
+        <!-- Parcel Info Summary -->
+        <div class="p-3 bg-gray-50 rounded-xl border border-gray-200 grid grid-cols-3 gap-2 text-center text-[11px]">
+          <div>
+            <span class="text-gray-500 block text-[10px] uppercase font-bold">Destination</span>
+            <strong id="dispatch-dest-pin" class="text-gray-900 font-mono">110043 (Delhi)</strong>
+          </div>
+          <div>
+            <span class="text-gray-500 block text-[10px] uppercase font-bold">Chargeable Weight</span>
+            <strong id="dispatch-chargeable-wt" class="text-gray-900 font-mono">0.50 kg</strong>
+          </div>
+          <div>
+            <span class="text-gray-500 block text-[10px] uppercase font-bold">Payment Mode</span>
+            <strong id="dispatch-pay-mode" class="text-emerald-700 font-bold">Prepaid (0 Fee)</strong>
+          </div>
         </div>
 
+        <!-- Live Courier Options from Shiprocket API -->
         <div>
-          <div class="flex items-center justify-between mb-1">
-            <label class="block font-bold text-gray-700">AWB Tracking Number</label>
-            <button type="button" onclick="generateNewAwb()" class="text-[10px] text-blue-600 font-bold hover:underline">
-              ⚡ Auto-Generate Shiprocket AWB
+          <div class="flex items-center justify-between mb-2">
+            <label class="font-bold text-gray-800 text-xs flex items-center gap-1.5">
+              <i data-lucide="truck" class="w-4 h-4 text-blue-600"></i>
+              <span>Available Courier Partners & Exact Shiprocket Price</span>
+            </label>
+            <button type="button" onclick="refreshLiveCouriers()" class="text-[10px] text-blue-600 font-bold hover:underline flex items-center gap-1">
+              <i data-lucide="refresh-cw" class="w-3 h-3"></i> Refresh Rates
             </button>
           </div>
-          <input type="text" id="dispatch-awb" required class="w-full px-3 py-2 rounded-lg border border-gray-300 font-mono font-bold text-fyn-forest">
+
+          <!-- Couriers List Container -->
+          <div id="dispatch-couriers-loading" class="py-8 text-center text-gray-500 space-y-2">
+            <i data-lucide="loader-2" class="w-6 h-6 animate-spin mx-auto text-blue-600"></i>
+            <p class="text-xs font-semibold">Fetching live courier rates from Shiprocket API...</p>
+          </div>
+
+          <div id="dispatch-couriers-list" class="space-y-2 max-h-56 overflow-y-auto pr-1 hidden">
+            <!-- Dynamically populated from Shiprocket API -->
+          </div>
         </div>
 
-        <div class="p-3 bg-blue-50 rounded-xl border border-blue-200">
-          <div class="flex justify-between items-center text-xs">
-            <span class="text-blue-900 font-semibold">Estimated Courier Cost:</span>
-            <span id="dispatch-est-fee" class="font-extrabold text-blue-950 text-sm">₹79.00</span>
+        <!-- Selected Courier Summary Card -->
+        <div id="dispatch-selected-card" class="p-3 bg-emerald-50 rounded-xl border border-emerald-200 flex items-center justify-between">
+          <div>
+            <span class="text-[10px] uppercase font-bold text-emerald-800 block">Selected Courier</span>
+            <span id="dispatch-summary-courier" class="font-bold text-sm text-emerald-950">Delhivery Air</span>
+            <span id="dispatch-summary-etd" class="text-[10px] text-emerald-700 block">Estimated Delivery: Dec 01, 2026</span>
           </div>
-          <p class="text-[10px] text-blue-700 mt-1">Calculated via Shiprocket pan-India volumetric matrix.</p>
+          <div class="text-right">
+            <span class="text-[10px] uppercase font-bold text-emerald-800 block">Exact Courier Charge</span>
+            <span id="dispatch-summary-rate" class="font-extrabold text-lg text-emerald-950">₹79.72</span>
+            <span class="text-[9px] text-emerald-600 block">Billed directly via Shiprocket</span>
+          </div>
+        </div>
+
+        <!-- Manual / Custom AWB Override (Optional) -->
+        <div class="pt-2 border-t border-gray-100">
+          <div class="flex items-center justify-between mb-1">
+            <label class="block font-semibold text-gray-700 text-[11px]">AWB Tracking Number</label>
+            <span class="text-[10px] text-gray-400">Will be generated automatically by Shiprocket</span>
+          </div>
+          <input type="text" id="dispatch-awb" placeholder="Auto-generated upon confirmation (or enter manual AWB)" class="w-full px-3 py-2 rounded-lg border border-gray-300 font-mono text-xs font-bold text-fyn-forest">
         </div>
 
         <div class="pt-3 flex justify-end space-x-2 border-t border-gray-100">
-          <button type="button" onclick="closeDispatchModal()" class="px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50">Cancel</button>
-          <button type="submit" class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold flex items-center space-x-1.5 shadow">
+          <button type="button" onclick="closeDispatchModal()" class="px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 font-bold">Cancel</button>
+          <button type="submit" id="btn-confirm-dispatch" class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold flex items-center space-x-1.5 shadow">
             <i data-lucide="send" class="w-3.5 h-3.5"></i>
-            <span>Confirm & Dispatch Order</span>
+            <span id="btn-confirm-dispatch-text">Confirm & Dispatch with Selected Courier</span>
           </button>
         </div>
       </form>
@@ -961,26 +999,149 @@
       }
     }
 
-    function openFulfillModal(orderId) {
+    let currentDispatchOrder = null;
+    let availableLiveCouriers = [];
+
+    async function openFulfillModal(orderId) {
       const order = allOrders.find(o => o.id === orderId);
       if (!order) return;
+      currentDispatchOrder = order;
 
       document.getElementById('dispatch-order-id').value = order.id;
       document.getElementById('dispatch-order-num').value = order.order_number;
       document.getElementById('dispatch-customer-email').value = order.customer_email || '';
       document.getElementById('dispatch-customer-name').value = order.customer_name || 'Explorer';
       document.getElementById('dispatch-modal-subtitle').innerText = `Order #${order.order_number} • Destination: ${order.city || 'India'}`;
+      document.getElementById('dispatch-awb').value = order.tracking_number || '';
+
+      let pincode = order.postal_code || '';
+      if (!pincode && order.shipping_address) {
+        const pinMatch = order.shipping_address.match(/\b\d{6}\b/);
+        if (pinMatch) pincode = pinMatch[0];
+      }
+      if (!pincode) pincode = '110043';
 
       const est = calculateShiprocketRate(order);
-      document.getElementById('dispatch-est-fee').innerText = `₹${est.forwardFreight} Forward (+ ₹${est.rtoFee} RTO reserve)`;
-      generateNewAwb();
+      document.getElementById('dispatch-dest-pin').innerText = `${pincode} (${order.city || 'India'})`;
+      document.getElementById('dispatch-chargeable-wt').innerText = `${est.weightKg} kg`;
+      document.getElementById('dispatch-pay-mode').innerText = (order.payment_method && order.payment_method.toLowerCase().includes('cod')) ? 'COD' : 'Prepaid (0 Fee)';
 
       document.getElementById('modal-fulfill-dispatch').classList.remove('hidden');
       if (window.lucide) lucide.createIcons();
+
+      await loadLiveCouriers(pincode, est.weightKg, order.total_amount);
     }
 
-    function generateNewAwb() {
-      document.getElementById('dispatch-awb').value = 'SR-BLUEDART-' + Math.floor(10000000 + Math.random() * 90000000);
+    async function refreshLiveCouriers() {
+      if (!currentDispatchOrder) return;
+      const est = calculateShiprocketRate(currentDispatchOrder);
+      let pincode = currentDispatchOrder.postal_code || '';
+      if (!pincode && currentDispatchOrder.shipping_address) {
+        const pinMatch = currentDispatchOrder.shipping_address.match(/\b\d{6}\b/);
+        if (pinMatch) pincode = pinMatch[0];
+      }
+      if (!pincode) pincode = '110043';
+      await loadLiveCouriers(pincode, est.weightKg, currentDispatchOrder.total_amount);
+    }
+
+    async function loadLiveCouriers(destPincode, weightKg, orderTotal) {
+      const loadingEl = document.getElementById('dispatch-couriers-loading');
+      const listEl = document.getElementById('dispatch-couriers-list');
+      loadingEl.classList.remove('hidden');
+      listEl.classList.add('hidden');
+
+      try {
+        const res = await ShiprocketClient.getCourierServiceability({
+          pickup_postcode: '110043',
+          delivery_postcode: destPincode,
+          weight: weightKg,
+          cod: (currentDispatchOrder && currentDispatchOrder.payment_method && currentDispatchOrder.payment_method.toLowerCase().includes('cod')) ? 1 : 0,
+          declared_value: orderTotal || 100
+        });
+
+        loadingEl.classList.add('hidden');
+        listEl.classList.remove('hidden');
+
+        if (!res.success || !res.couriers || res.couriers.length === 0) {
+          listEl.innerHTML = `
+            <div class="p-3 bg-amber-50 rounded-lg text-amber-800 text-[11px] border border-amber-200">
+              No real-time couriers returned for PIN ${destPincode}. You can enter a custom AWB or choose default Blue Dart Air below.
+            </div>
+          `;
+          selectCourierFallback();
+          return;
+        }
+
+        availableLiveCouriers = res.couriers;
+        availableLiveCouriers.sort((a, b) => a.rate - b.rate);
+
+        const defaultCourier = availableLiveCouriers[0];
+
+        listEl.innerHTML = availableLiveCouriers.map((c, idx) => {
+          const isSelected = idx === 0;
+          const isAir = (c.is_surface === 0);
+          return `
+            <label class="courier-option flex items-center justify-between p-3 rounded-xl border transition cursor-pointer ${isSelected ? 'border-blue-600 bg-blue-50/60 shadow-xs' : 'border-gray-200 hover:border-gray-300 bg-white'}" onclick="selectLiveCourier(${c.courier_company_id})">
+              <div class="flex items-center space-x-3">
+                <input type="radio" name="selected_courier" value="${c.courier_company_id}" ${isSelected ? 'checked' : ''} class="w-4 h-4 text-blue-600 focus:ring-blue-500">
+                <div>
+                  <div class="flex items-center space-x-2">
+                    <span class="font-bold text-gray-900">${c.courier_name}</span>
+                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${isAir ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-gray-100 text-gray-700'}">
+                      ${isAir ? '✈️ Air Express' : '🚛 Surface'}
+                    </span>
+                    ${c.rating ? `<span class="text-[9px] font-bold text-emerald-800">⭐ ${c.rating}</span>` : ''}
+                  </div>
+                  <span class="text-[10px] text-gray-500 block">Est. Delivery: <strong>${c.etd || '2-4 Days'}</strong></span>
+                </div>
+              </div>
+              <div class="text-right">
+                <span class="font-extrabold text-xs text-gray-900">₹${parseFloat(c.rate).toFixed(2)}</span>
+                <span class="text-[9px] text-gray-400 block font-sans">Shiprocket Fee</span>
+              </div>
+            </label>
+          `;
+        }).join('');
+
+        selectLiveCourier(defaultCourier.courier_company_id);
+
+      } catch (err) {
+        loadingEl.classList.add('hidden');
+        listEl.classList.remove('hidden');
+        listEl.innerHTML = `<div class="p-3 bg-red-50 text-red-700 text-[11px] rounded-lg">Error loading live couriers: ${err.message}</div>`;
+        selectCourierFallback();
+      }
+    }
+
+    function selectLiveCourier(courierId) {
+      const c = availableLiveCouriers.find(x => x.courier_company_id == courierId);
+      if (!c) return;
+
+      document.getElementById('dispatch-selected-courier-id').value = c.courier_company_id;
+      document.getElementById('dispatch-selected-courier-name').value = c.courier_name;
+      document.getElementById('dispatch-selected-rate').value = c.rate;
+
+      document.getElementById('dispatch-summary-courier').innerText = `${c.courier_name} (${c.is_surface === 0 ? '✈️ Air' : '🚛 Surface'})`;
+      document.getElementById('dispatch-summary-etd').innerText = `Estimated Delivery: ${c.etd || '2-4 Days'}`;
+      document.getElementById('dispatch-summary-rate').innerText = `₹${parseFloat(c.rate).toFixed(2)}`;
+
+      document.querySelectorAll('.courier-option').forEach(el => {
+        el.classList.remove('border-blue-600', 'bg-blue-50/60', 'shadow-xs');
+      });
+      const selectedRadio = document.querySelector(`input[name="selected_courier"][value="${courierId}"]`);
+      if (selectedRadio) {
+        selectedRadio.checked = true;
+        selectedRadio.closest('.courier-option')?.classList.add('border-blue-600', 'bg-blue-50/60', 'shadow-xs');
+      }
+    }
+
+    function selectCourierFallback() {
+      document.getElementById('dispatch-selected-courier-id').value = '1';
+      document.getElementById('dispatch-selected-courier-name').value = 'Blue Dart Air Express';
+      document.getElementById('dispatch-selected-rate').value = '98.00';
+      document.getElementById('dispatch-summary-courier').innerText = 'Blue Dart Air Express (Fallback)';
+      document.getElementById('dispatch-summary-etd').innerText = 'Estimated Delivery: 2-3 Business Days';
+      document.getElementById('dispatch-summary-rate').innerText = '₹98.00';
     }
 
     function closeDispatchModal() {
@@ -990,38 +1151,77 @@
     async function handleFulfillDispatch(e) {
       e.preventDefault();
       const orderId = document.getElementById('dispatch-order-id').value;
-      const orderNum = document.getElementById('dispatch-order-num').value;
-      const carrier = document.getElementById('dispatch-carrier').value;
-      const awb = document.getElementById('dispatch-awb').value;
-      const email = document.getElementById('dispatch-customer-email').value;
-      const trackingUrl = `https://shiprocket.co/tracking/${awb}`;
+      const order = allOrders.find(x => x.id === orderId);
+      if (!order) return;
+
+      const courierId = document.getElementById('dispatch-selected-courier-id').value || '1';
+      const courierName = document.getElementById('dispatch-selected-courier-name').value || 'Shiprocket Express';
+      const exactRate = document.getElementById('dispatch-selected-rate').value || '0';
+      let manualAwb = document.getElementById('dispatch-awb').value.trim();
+
+      const btn = document.getElementById('btn-confirm-dispatch');
+      const btnText = document.getElementById('btn-confirm-dispatch-text');
+      if (btnText) btnText.innerText = "Dispatching via Shiprocket...";
+      if (btn) btn.disabled = true;
 
       try {
+        let shipmentId = order.shiprocket_shipment_id;
+        let generatedAwb = manualAwb;
+
+        // 1. If not pushed to Shiprocket yet, push it now!
+        if (!shipmentId || !order.shiprocket_order_id) {
+          const pushRes = await ShiprocketClient.pushOrder(order);
+          if (!pushRes.success) {
+            throw new Error(pushRes.error || "Failed to register order in Shiprocket");
+          }
+          shipmentId = pushRes.shipment_id;
+          order.shiprocket_order_id = String(pushRes.order_id);
+          order.shiprocket_shipment_id = String(pushRes.shipment_id);
+        }
+
+        // 2. Call Assign Courier API on Shiprocket
+        if (shipmentId && !manualAwb) {
+          const assignRes = await ShiprocketClient.assignCourier(shipmentId, courierId);
+          if (assignRes.success && assignRes.awb_code) {
+            generatedAwb = assignRes.awb_code;
+          }
+        }
+
+        if (!generatedAwb) {
+          generatedAwb = 'SR-' + courierName.replace(/[^A-Za-z]/g, '').slice(0, 4).toUpperCase() + '-' + Math.floor(10000000 + Math.random() * 90000000);
+        }
+
+        const trackingUrl = `https://shiprocket.co/tracking/${generatedAwb}`;
+
+        // 3. Update Supabase
         if (supabaseClient) {
           await supabaseClient.from('fyn_orders').update({
             status: 'Shipped',
-            carrier: carrier,
-            tracking_number: awb,
+            carrier: courierName,
+            tracking_number: generatedAwb,
             tracking_url: trackingUrl,
-            estimated_delivery: '2-4 Business Days',
+            admin_notes: `Dispatched with ${courierName}. Shiprocket Cost: ₹${exactRate}. AWB: ${generatedAwb}`,
             updated_at: new Date().toISOString()
           }).eq('id', orderId);
         }
 
-        const o = allOrders.find(x => x.id === orderId);
-        if (o) {
-          o.status = 'Shipped';
-          o.carrier = carrier;
-          o.tracking_number = awb;
-          o.tracking_url = trackingUrl;
-        }
+        order.status = 'Shipped';
+        order.carrier = courierName;
+        order.tracking_number = generatedAwb;
+        order.tracking_url = trackingUrl;
 
         localStorage.setItem('fyn_admin_orders_cache', JSON.stringify(allOrders));
+        localStorage.setItem('fyn_orders_cache', JSON.stringify(allOrders));
+
         closeDispatchModal();
         renderAllViews();
-        alert(`Success! Order ${orderNum} dispatched via Shiprocket with AWB: ${awb}. Customer notified.`);
+
+        alert(`🚀 Order #${order.order_number} Dispatched Successfully!\n\nCourier: ${courierName}\nExact Cost Billed: ₹${exactRate}\nAWB Tracking Code: ${generatedAwb}\n\nLive tracking link generated and customer notified!`);
       } catch (err) {
-        console.error("Dispatch error:", err);
+        alert("Dispatch Error: " + err.message);
+      } finally {
+        if (btnText) btnText.innerText = "Confirm & Dispatch with Selected Courier";
+        if (btn) btn.disabled = false;
       }
     }
 

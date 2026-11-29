@@ -335,6 +335,119 @@ const ShiprocketClient = {
       console.error('Shiprocket order push error:', err);
       return { success: false, error: err.message };
     }
+  },
+
+  // Get Live Courier Serviceability & Exact Rates
+  async getCourierServiceability(params) {
+    const auth = await this.ensureValidToken();
+    if (!auth || !auth.success || !auth.token) {
+      return { success: false, error: 'Shiprocket authentication failed' };
+    }
+
+    try {
+      const res = await fetch(`${SHIPROCKET_FN_URL}?action=courier-serviceability`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-shiprocket-token': auth.token
+        },
+        body: JSON.stringify({
+          token: auth.token,
+          pickup_postcode: params.pickup_postcode || '110043',
+          delivery_postcode: params.delivery_postcode || '110043',
+          weight: params.weight || '0.5',
+          cod: params.cod ? 1 : 0,
+          declared_value: params.declared_value || 100
+        })
+      });
+
+      const data = await res.json();
+      if (data && data.data && Array.isArray(data.data.available_courier_companies)) {
+        return {
+          success: true,
+          couriers: data.data.available_courier_companies,
+          recommended_courier_id: data.data.recommended_courier_company_id
+        };
+      }
+      return { success: false, error: data.message || 'No couriers available for this pincode', couriers: [] };
+    } catch (e) {
+      return { success: false, error: e.message, couriers: [] };
+    }
+  },
+
+  // Assign Courier & Generate Live AWB
+  async assignCourier(shipmentId, courierId) {
+    const auth = await this.ensureValidToken();
+    if (!auth || !auth.success || !auth.token) {
+      return { success: false, error: 'Shiprocket authentication failed' };
+    }
+
+    try {
+      const res = await fetch(`${SHIPROCKET_FN_URL}?action=assign-courier`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-shiprocket-token': auth.token
+        },
+        body: JSON.stringify({
+          token: auth.token,
+          shipment_id: shipmentId,
+          courier_id: courierId
+        })
+      });
+
+      const data = await res.json();
+      if (data && data.response && data.response.data) {
+        const d = data.response.data;
+        return {
+          success: true,
+          awb_code: d.awb_code,
+          courier_name: d.courier_name,
+          shipment_id: d.shipment_id,
+          pickup_scheduled_date: d.pickup_scheduled_date
+        };
+      }
+      if (data && data.awb_code) {
+        return {
+          success: true,
+          awb_code: data.awb_code,
+          courier_name: data.courier_name
+        };
+      }
+      return { success: false, error: data.message || (data.errors ? JSON.stringify(data.errors) : 'Failed to assign courier in Shiprocket') };
+    } catch (e) {
+      return { success: false, error: e.message };
+    }
+  },
+
+  // Generate Printable Shipping Label
+  async generateLabel(shipmentId) {
+    const auth = await this.ensureValidToken();
+    if (!auth || !auth.success || !auth.token) {
+      return { success: false, error: 'Shiprocket authentication failed' };
+    }
+
+    try {
+      const res = await fetch(`${SHIPROCKET_FN_URL}?action=generate-label`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-shiprocket-token': auth.token
+        },
+        body: JSON.stringify({
+          token: auth.token,
+          shipment_id: shipmentId
+        })
+      });
+
+      const data = await res.json();
+      if (data && data.label_url) {
+        return { success: true, label_url: data.label_url };
+      }
+      return { success: false, error: data.message || 'Label generation failed' };
+    } catch (e) {
+      return { success: false, error: e.message };
+    }
   }
 };
 
