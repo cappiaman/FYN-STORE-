@@ -1869,10 +1869,6 @@ async function processPayment(e) {
       discountAmount = activeDiscount.discount_amount;
     }
   }
-  const shippingCalc = calculateCartShipping(cart, subtotal);
-  const shippingFee = shippingCalc.shippingFee;
-  const totalAmount = Math.max(0, subtotal - discountAmount + shippingFee);
-
   const shippingSummary = refreshCheckoutTotals(subtotal);
   const isExpress = (selectedShippingSpeed === 'express');
   const deliveryInfo = shippingSummary.deliveryInfo || lookupShiprocketPincode(custZip, getCartWeight());
