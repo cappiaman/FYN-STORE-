@@ -18,7 +18,7 @@
   <!-- Supabase JS Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Shiprocket Engine -->
-  <script src="shiprocket.js?v=20261130_3"></script>
+  <script src="shiprocket.js?v=20261130_4"></script>
 
   <script>
     tailwind.config = {
@@ -942,12 +942,6 @@
     async function pushOrderToShiprocketDirect(orderId) {
       const o = allOrders.find(x => x.id === orderId);
       if (!o) return;
-
-      const cfg = await ShiprocketClient.getConfig();
-      if (!cfg || !cfg.token) {
-        alert("Shiprocket account is not connected yet!\n\nPlease open Admin Central (admin.html) > 'Shiprocket & Free Shipping' and connect your Shiprocket email & password first so FYN Store can sync orders directly to your account.");
-        return;
-      }
 
       try {
         const res = await ShiprocketClient.pushOrder(o);

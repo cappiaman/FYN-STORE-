@@ -834,41 +834,40 @@
               </div>
             </div>
 
-            <!-- Credentials Configuration Card -->
+            <!-- Credentials Configuration Card (API User login - 2FA safe) -->
             <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm space-y-4">
               <div class="flex items-center justify-between border-b border-gray-100 pb-2">
                 <h4 class="font-brand font-bold text-sm text-fyn-forest-dark flex items-center space-x-2">
                   <i data-lucide="key" class="w-4 h-4 text-fyn-gold"></i>
-                  <span>Shiprocket API Token Connect</span>
+                  <span>Shiprocket Connect (2FA-Safe)</span>
                 </h4>
                 <span id="sr-auth-pill" class="text-[10px] px-2 py-0.5 rounded-full font-bold bg-amber-100 text-amber-800">
                   Not Connected
                 </span>
               </div>
-              
-              <!-- How to get API token -->
-              <div class="p-3 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-900 space-y-1.5">
-                <p class="font-bold">&#9432; How to get your Shiprocket API Token (bypasses 2FA):</p>
-                <ol class="list-decimal list-inside space-y-0.5 text-amber-800 leading-snug">
-                  <li>Log in to <a href="https://app.shiprocket.in" target="_blank" class="underline font-bold">app.shiprocket.in</a> with 2FA as usual.</li>
-                  <li>Click your <strong>profile icon</strong> (top-right) &#8594; <strong>Settings</strong>.</li>
-                  <li>Go to the <strong>API</strong> tab &#8594; click <strong>"Generate API Token"</strong>.</li>
-                  <li>Copy the full token (starts with <code class="bg-amber-100 px-0.5 rounded font-mono">eyJ...</code>) and paste below.</li>
-                </ol>
+
+              <!-- Instructions -->
+              <div class="p-3 bg-blue-50 border border-blue-200 rounded-xl text-[11px] text-blue-900 space-y-1">
+                <p class="font-bold">Use your Shiprocket API User credentials (bypasses 2FA):</p>
+                <p>Your API user is <strong>admin@fynstore.in</strong>. Use its email and the API password (not your main Shiprocket account password).</p>
+                <p class="text-blue-700">To reset / view the API password: <a href="https://app.shiprocket.in/seller/settings/additional-settings/api-users" target="_blank" class="underline font-bold">Shiprocket &rarr; Settings &rarr; API Users</a> &rarr; click the 3-dots menu &rarr; Reset Password.</p>
               </div>
 
               <div class="space-y-3 text-xs">
                 <div>
-                  <label class="block font-semibold text-gray-700 mb-1">Shiprocket Account Email <span class="text-gray-400 font-normal">(for reference)</span></label>
-                  <input type="email" id="shiprocket-email" placeholder="e.g. your-email@gmail.com" class="w-full px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:border-blue-500 font-medium">
+                  <label class="block font-bold text-gray-700 mb-1">API User Email <span class="text-red-500">*</span></label>
+                  <input type="email" id="shiprocket-email" value="admin@fynstore.in" placeholder="admin@fynstore.in" class="w-full px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:border-blue-500 font-medium">
                 </div>
 
                 <div>
-                  <label class="block font-bold text-gray-700 mb-1">Shiprocket API Token <span class="text-red-500">*</span> <span class="font-normal text-gray-400">(works with 2FA)</span></label>
-                  <textarea id="shiprocket-api-token" rows="3" placeholder="Paste your API token: eyJhbGciOiJIUzI1Ni..." class="w-full px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:border-blue-500 font-mono text-[10px] resize-none" spellcheck="false"></textarea>
-                  <span class="text-[10px] text-gray-400 mt-0.5 block">Get this from Shiprocket → Settings → API tab → Generate Token.</span>
+                  <label class="block font-bold text-gray-700 mb-1">API User Password <span class="text-red-500">*</span> <span class="font-normal text-gray-400">(from Shiprocket API Users page)</span></label>
+                  <input type="password" id="shiprocket-api-password" placeholder="Paste the API user password here" class="w-full px-3 py-2 rounded-lg border border-gray-300 focus:outline-none focus:border-blue-500">
+                  <span class="text-[10px] text-gray-400 mt-0.5 block">This is NOT your Shiprocket login password. Get it from Shiprocket &rarr; Settings &rarr; API Users &rarr; Reset Password.</span>
                 </div>
+
+                <!-- Hidden fields for backwards compat -->
                 <input type="hidden" id="shiprocket-token" value="">
+                <input type="hidden" id="shiprocket-api-token" value="">
 
                 <div>
                   <label class="block font-semibold text-gray-700 mb-1">Registered Pickup Location (Warehouse)</label>
@@ -880,16 +879,17 @@
 
                 <button type="button" id="btn-connect-shiprocket" onclick="handleShiprocketAuth()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow flex items-center justify-center space-x-1.5 transition">
                   <i data-lucide="plug-zap" class="w-3.5 h-3.5"></i>
-                  <span id="btn-connect-shiprocket-text">Authenticate & Connect with Shiprocket</span>
+                  <span id="btn-connect-shiprocket-text">Connect to Shiprocket</span>
                 </button>
 
                 <div class="p-3 bg-blue-50/70 rounded-xl border border-blue-100 text-[11px] text-blue-900 leading-relaxed">
-                  <p class="font-bold mb-1">🚀 Live Auto-Logging Active:</p>
+                  <p class="font-bold mb-1">&#128640; Live Auto-Logging Active:</p>
                   Once connected, click <strong>"Push to Shiprocket"</strong> on any order in this table or in the Fulfillment Hub to immediately register the order into your live Shiprocket dashboard (<a href="https://app.shiprocket.in" target="_blank" class="underline font-bold">app.shiprocket.in</a>).
                 </div>
               </div>
             </div>
           </div>
+
 
           <!-- Pending Orders to Push to Shiprocket -->
           <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-gray-200 shadow-sm space-y-4">
@@ -2250,7 +2250,7 @@
   </div>
 
   <!-- SCRIPTS -->
-  <script src="shiprocket.js?v=20261130_3"></script>
+  <script src="shiprocket.js?v=20261130_4"></script>
   <script src="admin.js?v=20261130_3"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {

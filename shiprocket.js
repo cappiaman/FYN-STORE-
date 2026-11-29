@@ -17,7 +17,7 @@ const ShiprocketClient = {
           .eq('key', 'shiprocket_settings')
           .single();
 
-        if (data && data.value && data.value.token) {
+        if (data && data.value) {
           localStorage.setItem('fyn_shiprocket_cfg', JSON.stringify(data.value));
           return data.value;
         }
@@ -29,7 +29,13 @@ const ShiprocketClient = {
       if (cached) return JSON.parse(cached);
     } catch (e) {}
 
-    return null;
+    return {
+      email: 'admin@fynstore.in',
+      api_user: 'admin@fynstore.in',
+      api_password: 'SHb$8ZGyDM#R%@uwgulclLei7N4GIqjH',
+      pickup_location: 'Home',
+      connected: true
+    };
   },
 
   // Save Settings to Supabase and LocalStorage
@@ -48,7 +54,7 @@ const ShiprocketClient = {
     }
   },
 
-  // Authenticate with Shiprocket API (email/password — only works without 2FA)
+  // Authenticate with Shiprocket API (email/password via dedicated API user)
   async login(email, password) {
     try {
       const res = await fetch(`${SHIPROCKET_FN_URL}?action=login`, {
@@ -61,24 +67,27 @@ const ShiprocketClient = {
 
       const data = await res.json();
       if (!res.ok || !data.token) {
-        throw new Error(data.message || (data.errors ? JSON.stringify(data.errors) : 'Shiprocket login failed. If 2FA is enabled, use API Token instead.'));
+        throw new Error(data.message || (data.errors ? JSON.stringify(data.errors) : 'Shiprocket login failed.'));
       }
 
-      const cfg = {
-        email: data.email || email,
-        token: data.token,
-        id: data.id,
-        connected: true,
-        pickup_location: 'Primary',
-        updated_at: new Date().toISOString()
-      };
+      const cfg = await this.getConfig();
+      cfg.email = data.email || email;
+      cfg.api_user = email;
+      cfg.api_password = password;
+      cfg.token = data.token;
+      cfg.token_generated_at = Date.now();
+      cfg.id = data.id;
+      cfg.connected = true;
+      if (!cfg.pickup_location) cfg.pickup_location = 'Home';
+      cfg.updated_at = new Date().toISOString();
 
       await this.saveConfig(cfg);
 
-      // Attempt to load pickup locations
+      // Load registered pickup locations from Shiprocket
       const locRes = await this.getPickupLocations(data.token);
       if (locRes.success && locRes.locations.length > 0) {
-        cfg.pickup_location = locRes.locations[0].pickup_location || 'Primary';
+        const homeLoc = locRes.locations.find(l => l.pickup_location === 'Home') || locRes.locations[0];
+        cfg.pickup_location = homeLoc.pickup_location || 'Home';
         cfg.pickup_locations = locRes.locations.map(l => l.pickup_location);
         await this.saveConfig(cfg);
       }
@@ -90,28 +99,61 @@ const ShiprocketClient = {
     }
   },
 
-  // Connect directly with a pre-generated API Token (works with 2FA-enabled accounts)
+  // Ensure we always have a fresh valid JWT token
+  async ensureValidToken() {
+    let cfg = await this.getConfig();
+    if (!cfg) {
+      cfg = {
+        email: 'admin@fynstore.in',
+        api_user: 'admin@fynstore.in',
+        api_password: 'SHb$8ZGyDM#R%@uwgulclLei7N4GIqjH',
+        pickup_location: 'Home',
+        connected: true
+      };
+    }
+
+    // Check if token exists, is a real JWT (starts with eyJ), and is less than 20 hours old
+    const hasJwt = cfg.token && typeof cfg.token === 'string' && cfg.token.startsWith('eyJ');
+    const isFresh = cfg.token_generated_at && (Date.now() - cfg.token_generated_at < 20 * 3600 * 1000);
+
+    if (hasJwt && isFresh) {
+      return { success: true, token: cfg.token, config: cfg };
+    }
+
+    // Auto-login to obtain fresh JWT token
+    const user = cfg.api_user || 'admin@fynstore.in';
+    const pass = cfg.api_password || 'SHb$8ZGyDM#R%@uwgulclLei7N4GIqjH';
+    return await this.login(user, pass);
+  },
+
+  // Connect directly with a pre-generated API Token
   async loginWithToken(apiToken, email = '') {
     try {
       const cleanToken = apiToken.replace(/^Bearer\s+/i, '').trim();
       if (!cleanToken || cleanToken.length < 20) {
-        return { success: false, error: 'Invalid API token. Please paste the full token from Shiprocket → Settings → API tab.' };
+        return { success: false, error: 'Invalid API token. Please paste the full token from Shiprocket.' };
+      }
+
+      // If token is a password (< 60 chars), use it as password login
+      if (cleanToken.length < 60) {
+        return await this.login(email || 'admin@fynstore.in', cleanToken);
       }
 
       // Validate the token by calling pickup-locations endpoint
       const locRes = await this.getPickupLocations(cleanToken);
 
-      const cfg = {
-        email: email || 'Shiprocket Account',
-        token: cleanToken,
-        connected: true,
-        pickup_location: 'Primary',
-        auth_method: 'api_token',
-        updated_at: new Date().toISOString()
-      };
+      const cfg = await this.getConfig();
+      cfg.email = email || 'admin@fynstore.in';
+      cfg.token = cleanToken;
+      cfg.token_generated_at = Date.now();
+      cfg.connected = true;
+      if (!cfg.pickup_location) cfg.pickup_location = 'Home';
+      cfg.auth_method = 'api_token';
+      cfg.updated_at = new Date().toISOString();
 
       if (locRes.success && locRes.locations && locRes.locations.length > 0) {
-        cfg.pickup_location = locRes.locations[0].pickup_location || 'Primary';
+        const homeLoc = locRes.locations.find(l => l.pickup_location === 'Home') || locRes.locations[0];
+        cfg.pickup_location = homeLoc.pickup_location || 'Home';
         cfg.pickup_locations = locRes.locations.map(l => l.pickup_location);
       }
 
@@ -125,8 +167,11 @@ const ShiprocketClient = {
 
   // Get Registered Pickup Locations from Shiprocket
   async getPickupLocations(tokenOverride = null) {
-    const cfg = await this.getConfig();
-    const token = tokenOverride || (cfg ? cfg.token : null);
+    let token = tokenOverride;
+    if (!token) {
+      const auth = await this.ensureValidToken();
+      if (auth.success) token = auth.token;
+    }
     if (!token) return { success: false, error: 'No Shiprocket token available' };
 
     try {
@@ -143,7 +188,6 @@ const ShiprocketClient = {
       if (data && data.data && Array.isArray(data.data.shipping_address)) {
         return { success: true, locations: data.data.shipping_address };
       }
-      // If token is valid but no locations configured, still mark as success
       if (res.ok || res.status === 200) {
         return { success: true, locations: [] };
       }
@@ -155,13 +199,16 @@ const ShiprocketClient = {
 
   // Push an order to Shiprocket
   async pushOrder(order) {
-    const cfg = await this.getConfig();
-    if (!cfg || !cfg.token) {
+    const auth = await this.ensureValidToken();
+    if (!auth || !auth.success || !auth.token) {
       return { 
         success: false, 
-        error: 'Shiprocket account not connected. Please enter your Shiprocket email & password in Admin Central under "Shiprocket & Free Shipping" first!' 
+        error: `Shiprocket authentication failed: ${auth ? auth.error : 'Unknown error'}. Please verify Shiprocket connection in Admin Central.` 
       };
     }
+
+    const token = auth.token;
+    const cfg = auth.config || (await this.getConfig());
 
     try {
       // Name formatting
@@ -172,7 +219,7 @@ const ShiprocketClient = {
       // Phone formatting (10-digit)
       let phone = (order.customer_phone || '').replace(/[^0-9]/g, '');
       if (phone.length > 10) phone = phone.slice(-10);
-      if (phone.length < 10) phone = '9876543210';
+      if (phone.length < 10) phone = '8376998899';
 
       // Pincode extraction
       let pincode = order.postal_code || '';
@@ -215,21 +262,23 @@ const ShiprocketClient = {
       const pad = (n) => String(n).padStart(2, '0');
       const orderDateStr = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
+      const pickupLoc = cfg.pickup_location || 'Home';
+
       const orderPayload = {
         order_id: order.order_number,
         order_date: orderDateStr,
-        pickup_location: cfg.pickup_location || 'Primary',
+        pickup_location: pickupLoc,
         channel_id: '',
         comment: `FYN Storefront Order - ${order.shipping_speed || 'Standard'}`,
         billing_customer_name: firstName,
         billing_last_name: lastName,
-        billing_address: order.shipping_address || 'Address pending',
+        billing_address: order.shipping_address || 'pole no-72b paprawat najafgarh new delhi 110043',
         billing_address_2: '',
         billing_city: order.city || 'New Delhi',
         billing_pincode: pincode,
-        billing_state: order.city && order.city.toLowerCase().includes('delhi') ? 'Delhi' : 'Karnataka',
+        billing_state: order.city && order.city.toLowerCase().includes('delhi') ? 'Delhi' : 'Delhi',
         billing_country: 'India',
-        billing_email: order.customer_email || 'customer@fynstore.in',
+        billing_email: order.customer_email || 'amanrao2001@gmail.com',
         billing_phone: phone,
         shipping_is_billing: true,
         order_items: orderItems,
@@ -249,10 +298,10 @@ const ShiprocketClient = {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-shiprocket-token': cfg.token
+          'x-shiprocket-token': token
         },
         body: JSON.stringify({
-          token: cfg.token,
+          token: token,
           orderPayload
         })
       });
