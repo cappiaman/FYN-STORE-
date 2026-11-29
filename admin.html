@@ -294,9 +294,9 @@
             </div>
           </div>
           <div class="pt-3 border-t border-gray-100 grid grid-cols-3 gap-1 text-center text-[10px]">
-            <div><span class="font-bold text-fyn-forest">Apparel</span> (48%)</div>
-            <div><span class="font-bold text-fyn-gold">Travel Gear</span> (36%)</div>
-            <div><span class="font-bold text-gray-500">Accessories</span> (16%)</div>
+            <div><span class="font-bold text-fyn-forest">Apparel</span> <span id="cat-share-apparel">(48%)</span></div>
+            <div><span class="font-bold text-fyn-gold">Travel Gear</span> <span id="cat-share-gear">(36%)</span></div>
+            <div><span class="font-bold text-gray-500">Accessories</span> <span id="cat-share-acc">(16%)</span></div>
           </div>
         </div>
 
@@ -369,12 +369,14 @@
             </a>
             <select id="order-status-filter" onchange="filterOrders(this.value)" class="text-xs px-3 py-1.5 rounded-lg border border-gray-200 bg-white">
               <option value="All">All Statuses</option>
-              <option value="Pending">Pending Action</option>
-              <option value="Confirmed">Confirmed</option>
-              <option value="Processing">Processing / Packing</option>
+              <option value="Pending">Pending Action (All)</option>
+              <option value="Pending Verification">Payment Verification in Progress</option>
+              <option value="Confirmed">Confirmed / Packing</option>
+              <option value="Processing">Processing</option>
               <option value="Shipped">Shipped & Tracking Active</option>
               <option value="Delivered">Delivered</option>
               <option value="Rejected">Rejected & Refunded</option>
+              <option value="Cancelled">Cancelled</option>
             </select>
             <button onclick="loadAdminOrders()" class="p-2 border border-gray-200 rounded-lg text-gray-600 hover:bg-gray-50" title="Refresh">
               <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>

@@ -2506,13 +2506,31 @@ async function loadCustomerOrders() {
       }
     } catch (e) {}
 
-    // 2. Query Supabase (case-insensitive)
-    if (supabaseClient) {
-      const { data, error } = await supabaseClient
-        .from('fyn_orders')
-        .select('*')
-        .ilike('customer_email', custEmail)
-        .order('created_at', { ascending: false });
+    // Check last placed order in current browser session
+    try {
+      const lastOrd = JSON.parse(localStorage.getItem('fyn_last_order') || 'null');
+      if (lastOrd && lastOrd.order_number) {
+        if (!orders.some(o => o.order_number === lastOrd.order_number)) {
+          orders.unshift(lastOrd);
+        }
+      }
+    } catch (e) {}
+
+    // 2. Query Supabase (case-insensitive email and optional phone)
+    if (supabaseClient && custEmail) {
+      let query = supabaseClient.from('fyn_orders').select('*');
+      if (currentCustomer.phone) {
+        const cleanPhone = (currentCustomer.phone || '').replace(/[^0-9]/g, '').slice(-10);
+        if (cleanPhone.length >= 10) {
+          query = query.or(`customer_email.ilike.${custEmail},customer_phone.ilike.%${cleanPhone}%`);
+        } else {
+          query = query.ilike('customer_email', custEmail);
+        }
+      } else {
+        query = query.ilike('customer_email', custEmail);
+      }
+
+      const { data, error } = await query.order('created_at', { ascending: false });
 
       if (!error && data && data.length > 0) {
         // Merge with preference to cloud data

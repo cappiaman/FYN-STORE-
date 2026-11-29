@@ -352,6 +352,7 @@ async function loadAllDashboardData() {
   updateMetrics();
   renderCustomersTable();
   initDashboardCharts();
+  initOrdersRealtimeListener();
 }
 
 // ==========================================
@@ -404,7 +405,9 @@ function renderOrdersTable() {
   const tbody = document.getElementById('orders-table-body');
   let list = [...adminOrders];
 
-  if (currentFilter !== 'All') {
+  if (currentFilter === 'Pending') {
+    list = list.filter(o => o.status === 'Pending' || o.status === 'Pending Verification' || !o.status);
+  } else if (currentFilter !== 'All') {
     list = list.filter(o => o.status === currentFilter);
   }
 
@@ -422,6 +425,7 @@ function renderOrdersTable() {
   tbody.innerHTML = list.map(order => {
     const statusBadges = {
       'Pending': 'bg-amber-100 text-amber-800 border-amber-300',
+      'Pending Verification': 'bg-amber-100 text-amber-900 border-amber-300 font-bold',
       'Confirmed': 'bg-blue-100 text-blue-800 border-blue-300',
       'Processing': 'bg-purple-100 text-purple-800 border-purple-300',
       'Shipped': 'bg-green-100 text-green-800 border-green-300',
@@ -527,13 +531,14 @@ function renderOrdersTable() {
             <span class="text-[10px] text-red-600 font-bold italic px-1">Cancelled</span>
           `}
 
-          ${order.status === 'Pending' ? `
+          ${(order.status === 'Pending' || order.status === 'Pending Verification' || !order.status) ? `
             <button 
               onclick="acceptOrder('${order.id}', '${order.order_number}', '${order.customer_email}', '${order.customer_name}')"
-              class="px-2 py-1 rounded bg-green-700 hover:bg-green-800 text-white font-bold text-[11px] shadow-sm transition"
-              title="Accept Order"
+              class="px-2.5 py-1 rounded bg-green-700 hover:bg-green-800 text-white font-bold text-[11px] shadow-sm transition inline-flex items-center space-x-1"
+              title="Verify Payment & Accept Order"
             >
-              ✓ Accept
+              <i data-lucide="check-check" class="w-3 h-3"></i>
+              <span>${order.status === 'Pending Verification' ? 'Verify & Accept' : 'Accept'}</span>
             </button>
           ` : ''}
 
@@ -648,12 +653,16 @@ async function acceptOrder(id, orderNum, customerEmail, customerName) {
     if (supabaseClient) {
       await supabaseClient
         .from('fyn_orders')
-        .update({ status: 'Confirmed', updated_at: new Date().toISOString() })
+        .update({ 
+          status: 'Confirmed', 
+          payment_status: 'Paid',
+          updated_at: new Date().toISOString() 
+        })
         .eq('id', id);
     }
     await loadAdminOrders();
     updateMetrics();
-    alert(`Order ${orderNum} Confirmed!`);
+    alert(`Order ${orderNum} Confirmed! Payment verified and order moved to packing.`);
   } catch (err) {
     alert("Error accepting: " + err.message);
   }
@@ -1774,15 +1783,34 @@ async function handleSendCustomEmail(e) {
 function updateMetrics() {
   const validOrders = adminOrders.filter(o => o.status !== 'Rejected' && o.status !== 'Cancelled');
   const totalSales = validOrders.reduce((sum, o) => sum + parseFloat(o.total_amount || 0), 0);
-  const pendingCount = adminOrders.filter(o => o.status === 'Pending').length;
+  const pendingCount = adminOrders.filter(o => o.status === 'Pending' || o.status === 'Pending Verification' || !o.status).length;
   
-  // Calculate COGS (~25.6% base cost), Shipping, Gateway, GST, Net Profit (58.4%)
-  const totalCogs = totalSales * 0.256;
-  const totalShipping = validOrders.length * 140;
-  const totalGateway = totalSales * 0.02;
-  const totalGst = totalSales * 0.10;
-  const netProfit = totalSales * 0.584; // 58.4% profit margin
-  const profitMarginPercent = totalSales > 0 ? 58.4 : 0;
+  // Calculate unit economics from orders
+  let totalCogs = 0;
+  let totalShipping = 0;
+  let totalGateway = 0;
+  let totalGst = 0;
+  let netProfit = 0;
+
+  if (validOrders.length > 0) {
+    validOrders.forEach(o => {
+      const econ = calculateOrderUnitEconomics(o);
+      totalCogs += econ.cogs;
+      totalShipping += econ.forwardCourier;
+      totalGateway += econ.gatewayFee;
+      totalGst += econ.gst;
+      netProfit += econ.netProfit;
+    });
+  } else {
+    // 0 orders baseline
+    totalCogs = 0;
+    totalShipping = 0;
+    totalGateway = 0;
+    totalGst = 0;
+    netProfit = 0;
+  }
+
+  const profitMarginPercent = totalSales > 0 ? ((netProfit / totalSales) * 100).toFixed(1) : '0';
   const aov = validOrders.length > 0 ? totalSales / validOrders.length : 0;
 
   // Calculate Total Available Stock across all products
@@ -1840,23 +1868,75 @@ function updateMetrics() {
       tabBadge.classList.add('hidden');
     }
   }
+
+  // Refresh charts dynamically whenever metrics update
+  initDashboardCharts();
 }
 
 // ==========================================
-// 7. CHART.JS EXECUTIVE FINANCIAL & TRAFFIC GRAPHS
+// 7. CHART.JS EXECUTIVE FINANCIAL & TRAFFIC GRAPHS (DYNAMIC REAL DATA)
 // ==========================================
 
 function initDashboardCharts() {
   if (typeof Chart === 'undefined') return;
 
-  // 1. Sales & Profit Line Chart
+  const validOrders = adminOrders.filter(o => o.status !== 'Rejected' && o.status !== 'Cancelled');
+
+  // 1. Sales & Profit Line Chart (Dynamic Last 7 Days)
   const ctxSales = document.getElementById('salesProfitChart');
   if (ctxSales) {
     if (salesChartInstance) salesChartInstance.destroy();
 
-    const days = ['Nov 1', 'Nov 5', 'Nov 10', 'Nov 15', 'Nov 20', 'Nov 24', 'Nov 26'];
-    const revenueData = [12400, 28900, 45200, 68400, 112000, 168000, 214370];
-    const profitData = [7240, 16870, 26390, 39940, 65400, 98110, 125190];
+    // Build past 7 days dates array
+    const days = [];
+    const dateKeys = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const label = d.toLocaleDateString('en-IN', { month: 'short', day: 'numeric' });
+      const key = d.toISOString().split('T')[0];
+      days.push(label);
+      dateKeys.push(key);
+    }
+
+    // Daily aggregates map
+    const dailyRevenueMap = {};
+    const dailyProfitMap = {};
+    dateKeys.forEach(k => {
+      dailyRevenueMap[k] = 0;
+      dailyProfitMap[k] = 0;
+    });
+
+    validOrders.forEach(ord => {
+      const ordDate = (ord.created_at ? new Date(ord.created_at).toISOString().split('T')[0] : dateKeys[dateKeys.length - 1]);
+      const rev = parseFloat(ord.total_amount || 0);
+      const econ = calculateOrderUnitEconomics(ord);
+      const prof = econ.netProfit;
+
+      if (dailyRevenueMap[ordDate] !== undefined) {
+        dailyRevenueMap[ordDate] += rev;
+        dailyProfitMap[ordDate] += prof;
+      } else {
+        // Fallback for orders within today or earlier range
+        const latestKey = dateKeys[dateKeys.length - 1];
+        dailyRevenueMap[latestKey] += rev;
+        dailyProfitMap[latestKey] += prof;
+      }
+    });
+
+    // Compute cumulative trajectory over the 7 days
+    let cumRev = 0;
+    let cumProf = 0;
+    const revenueData = dateKeys.map(k => {
+      cumRev += dailyRevenueMap[k];
+      return Math.round(cumRev * 100) / 100;
+    });
+    const profitData = dateKeys.map(k => {
+      cumProf += dailyProfitMap[k];
+      return Math.round(cumProf * 100) / 100;
+    });
+
+    const maxVal = Math.max(...revenueData, ...profitData, 100);
 
     salesChartInstance = new Chart(ctxSales, {
       type: 'line',
@@ -1892,12 +1972,23 @@ function initDashboardCharts() {
           legend: {
             position: 'top',
             labels: { font: { family: 'Montserrat', size: 11, weight: 'bold' } }
+          },
+          tooltip: {
+            callbacks: {
+              label: function(context) {
+                return `${context.dataset.label}: ₹${Number(context.raw).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+              }
+            }
           }
         },
         scales: {
           y: {
+            beginAtZero: true,
             ticks: {
-              callback: function(val) { return '₹' + (val / 1000) + 'k'; },
+              callback: function(val) {
+                if (maxVal < 1000) return '₹' + val;
+                return '₹' + (val / 1000).toFixed(val % 1000 === 0 ? 0 : 1) + 'k';
+              },
               font: { family: 'Montserrat', size: 10 }
             },
             grid: { color: '#f0f0f0' }
@@ -1911,17 +2002,61 @@ function initDashboardCharts() {
     });
   }
 
-  // 2. Category Doughnut Chart
+  // 2. Category Doughnut Chart (Dynamic Volume Breakdown)
   const ctxCategory = document.getElementById('categoryChart');
   if (ctxCategory) {
     if (categoryChartInstance) categoryChartInstance.destroy();
+
+    let apparelUnits = 0;
+    let gearUnits = 0;
+    let accUnits = 0;
+
+    // Check items from active orders
+    validOrders.forEach(ord => {
+      const items = Array.isArray(ord.items) ? ord.items : [];
+      items.forEach(item => {
+        const name = (item.name || '').toLowerCase();
+        const qty = parseInt(item.quantity || 1);
+        if (name.includes('hoodie') || name.includes('tee') || name.includes('t-shirt') || name.includes('jacket') || name.includes('jogger') || name.includes('apparel')) {
+          apparelUnits += qty;
+        } else if (name.includes('backpack') || name.includes('bag') || name.includes('duffel') || name.includes('pouch') || name.includes('bottle') || name.includes('flask') || name.includes('gear')) {
+          gearUnits += qty;
+        } else {
+          accUnits += qty;
+        }
+      });
+    });
+
+    // Fallback to catalog proportions if no item orders yet
+    if (apparelUnits === 0 && gearUnits === 0 && accUnits === 0) {
+      adminProducts.forEach(p => {
+        const cat = (p.category || '').toLowerCase();
+        const stock = parseInt(p.stock || 1);
+        if (cat.includes('apparel')) apparelUnits += stock;
+        else if (cat.includes('gear')) gearUnits += stock;
+        else accUnits += stock;
+      });
+    }
+
+    const totalUnits = apparelUnits + gearUnits + accUnits || 1;
+    const apparelPct = Math.round((apparelUnits / totalUnits) * 100);
+    const gearPct = Math.round((gearUnits / totalUnits) * 100);
+    const accPct = Math.max(0, 100 - apparelPct - gearPct);
+
+    // Update legend under chart in HTML
+    const elApparel = document.getElementById('cat-share-apparel');
+    if (elApparel) elApparel.innerText = `(${apparelPct}%)`;
+    const elGear = document.getElementById('cat-share-gear');
+    if (elGear) elGear.innerText = `(${gearPct}%)`;
+    const elAcc = document.getElementById('cat-share-acc');
+    if (elAcc) elAcc.innerText = `(${accPct}%)`;
 
     categoryChartInstance = new Chart(ctxCategory, {
       type: 'doughnut',
       data: {
         labels: ['Apparel', 'Travel Gear', 'Accessories'],
         datasets: [{
-          data: [48, 36, 16],
+          data: [apparelPct, gearPct, accPct],
           backgroundColor: ['#1D3C34', '#D4AF37', '#8D9093'],
           borderWidth: 2,
           borderColor: '#ffffff'
@@ -1931,9 +2066,129 @@ function initDashboardCharts() {
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
-          legend: { display: false }
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function(context) {
+                return `${context.label}: ${context.raw}%`;
+              }
+            }
+          }
         },
         cutout: '72%'
+      }
+    });
+  }
+}
+
+// ==========================================
+// REAL-TIME NEW ORDER ALERTS & AUDIO NOTIFICATIONS
+// ==========================================
+
+function playNewOrderSound() {
+  try {
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(587.33, audioCtx.currentTime); // D5
+    osc.frequency.setValueAtTime(880, audioCtx.currentTime + 0.15); // A5
+    gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.4);
+  } catch (e) {}
+}
+
+function showNewOrderNotification(order) {
+  playNewOrderSound();
+  let banner = document.getElementById('new-order-live-banner');
+  if (!banner) {
+    banner = document.createElement('div');
+    banner.id = 'new-order-live-banner';
+    banner.className = 'fixed top-4 right-4 z-50 bg-emerald-950 text-white p-4 rounded-2xl shadow-2xl border-2 border-emerald-400 max-w-sm transform transition-all duration-300';
+    document.body.appendChild(banner);
+  }
+  banner.innerHTML = `
+    <div class="flex items-start justify-between">
+      <div class="flex items-center space-x-2">
+        <span class="p-2 bg-emerald-800 rounded-lg text-emerald-300 animate-bounce">
+          <i data-lucide="bell" class="w-5 h-5"></i>
+        </span>
+        <div>
+          <h4 class="font-bold text-xs uppercase tracking-wider text-emerald-300">🔔 New Order Received!</h4>
+          <p class="font-mono font-bold text-sm text-white">${order.order_number}</p>
+        </div>
+      </div>
+      <button onclick="this.closest('#new-order-live-banner').classList.add('hidden')" class="text-emerald-400 hover:text-white p-1">✕</button>
+    </div>
+    <div class="mt-2 text-xs text-emerald-100">
+      <p class="font-bold">${order.customer_name || 'Customer'} • ₹${parseFloat(order.total_amount || 0).toLocaleString('en-IN')}</p>
+      <p class="text-[11px] text-emerald-200 truncate">${order.city || 'India'} (${order.status || 'Pending Verification'})</p>
+    </div>
+    <div class="mt-3 flex space-x-2">
+      <button onclick="openOrderDetailsModal('${order.id}'); this.closest('#new-order-live-banner').classList.add('hidden');" class="flex-1 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-bold rounded-lg text-xs">
+        View Dossier
+      </button>
+      <button onclick="acceptOrder('${order.id}', '${order.order_number}', '${order.customer_email}', '${order.customer_name}'); this.closest('#new-order-live-banner').classList.add('hidden');" class="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded-lg text-xs">
+        Verify & Confirm
+      </button>
+    </div>
+  `;
+  banner.classList.remove('hidden');
+  if (window.lucide) lucide.createIcons();
+
+  setTimeout(() => {
+    if (banner) banner.classList.add('hidden');
+  }, 15000);
+}
+
+let realtimeListenerInitialized = false;
+function initOrdersRealtimeListener() {
+  if (realtimeListenerInitialized) return;
+  realtimeListenerInitialized = true;
+
+  if (supabaseClient) {
+    try {
+      supabaseClient
+        .channel('admin_orders_channel')
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'fyn_orders' }, payload => {
+          console.log("Realtime order received:", payload.new);
+          showNewOrderNotification(payload.new);
+          loadAdminOrders().then(() => updateMetrics());
+        })
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'fyn_orders' }, payload => {
+          loadAdminOrders().then(() => updateMetrics());
+        })
+        .subscribe();
+    } catch (e) {
+      console.warn("Realtime listener error:", e);
+    }
+  }
+
+  // Periodic polling fallback every 8 seconds
+  setInterval(async () => {
+    if (supabaseClient) {
+      try {
+        const { data, error } = await supabaseClient
+          .from('fyn_orders')
+          .select('id, status, updated_at')
+          .order('created_at', { ascending: false });
+
+        if (!error && data) {
+          const currentIds = new Set(adminOrders.map(o => o.id));
+          const hasNew = data.some(d => !currentIds.has(d.id));
+          if (hasNew) {
+            await loadAdminOrders();
+            updateMetrics();
+          }
+        }
+      } catch (err) {}
+    }
+  }, 8000);
+}
       }
     });
   }
