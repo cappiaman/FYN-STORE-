@@ -400,7 +400,10 @@ function renderOrdersTable() {
         </td>
         <td class="py-3 px-4">
           <div class="font-extrabold text-fyn-forest text-sm">${formatINR(order.total_amount)}</div>
-          ${order.discount_code ? `<span class="text-[10px] text-green-700 font-semibold">Code: ${order.discount_code}</span>` : ''}
+          ${order.discount_code ? `<span class="text-[10px] text-green-700 font-semibold block">Code: ${order.discount_code}</span>` : ''}
+          <div class="mt-1 text-[10px] text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200 inline-block font-mono" title="Estimated Shiprocket Air Courier Cost">
+            SR: ₹${calculateShiprocketEstimatedFee(order, 'air').totalWithTax}
+          </div>
         </td>
         <td class="py-3 px-4">
           <span class="px-2 py-0.5 rounded text-[10px] font-bold ${order.payment_status === 'Refunded' ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-green-50 text-green-700 border border-green-200'}">
@@ -2572,9 +2575,47 @@ function exportFinancialsCSV() {
   document.body.removeChild(link);
 }
 
-// ==========================================
-// 8. SHIPROCKET LOGISTICS & DISPATCH PORTAL
-// ==========================================
+// Shiprocket Rate Estimation Calculator based on Zone, Mode, and Parcel Weight
+function calculateShiprocketEstimatedFee(order, mode = 'air') {
+  const pincode = (order.shipping_address || '').match(/\b\d{6}\b/) ? (order.shipping_address.match(/\b\d{6}\b/)[0]) : (order.pincode || '560001');
+  const city = (order.city || '').toLowerCase();
+  const itemCount = (order.items && Array.isArray(order.items)) ? order.items.reduce((sum, i) => sum + (i.quantity || 1), 0) : 1;
+  const weightKg = Math.max(0.5, itemCount * 0.45); // Approx 0.45kg per streetwear drop
+
+  // Zone classification:
+  // Zone A: Within City (Bengaluru)
+  // Zone B: Regional (Karnataka, Tamil Nadu, Andhra, Kerala)
+  // Zone C: Metro to Metro (Mumbai, Delhi, Kolkata, Hyderabad, Chennai)
+  // Zone D: Rest of India
+  // Zone E: Special / High Altitude / North East / J&K
+  let baseRate = 42.0; // Surface base 0.5kg
+  let perAdd500g = 35.0;
+
+  if (mode === 'air') {
+    baseRate = 68.0; // Air Express base 0.5kg
+    perAdd500g = 48.0;
+  }
+
+  if (city.includes('bengaluru') || city.includes('bangalore')) {
+    baseRate = mode === 'air' ? 45.0 : 32.0;
+  } else if (city.includes('mumbai') || city.includes('delhi') || city.includes('hyderabad') || city.includes('chennai') || city.includes('kolkata')) {
+    baseRate = mode === 'air' ? 72.0 : 48.0;
+  } else if (pincode.startsWith('19') || pincode.startsWith('79')) {
+    // J&K or North East
+    baseRate = mode === 'air' ? 115.0 : 85.0;
+  }
+
+  const addSlots = Math.max(0, Math.ceil((weightKg - 0.5) / 0.5));
+  const estimatedShipping = baseRate + (addSlots * perAdd500g);
+  const fuelSurchargeAndGST = estimatedShipping * 0.18; // 18% GST on logistics
+
+  return {
+    base: Math.round(estimatedShipping),
+    totalWithTax: Math.round(estimatedShipping + fuelSurchargeAndGST),
+    weightKg: weightKg.toFixed(2),
+    courierName: mode === 'air' ? 'Blue Dart / Delhivery Air' : 'Delhivery / Shadowfax Surface'
+  };
+}
 
 function saveShiprocketConfig() {
   const email = document.getElementById('shiprocket-email').value.trim();
@@ -2631,36 +2672,43 @@ function renderShiprocketOrders() {
     return;
   }
 
-  tbody.innerHTML = pendingShipments.map(o => `
-    <tr class="hover:bg-gray-50 transition">
-      <td class="py-3 px-3">
-        <span class="font-mono font-bold text-fyn-forest block">${o.order_number}</span>
-        <span class="text-[10px] text-gray-400">${o.customer_name || 'Explorer'}</span>
-      </td>
-      <td class="py-3 px-3">
-        <span class="font-bold text-gray-800 block text-xs">${o.city || 'India'}</span>
-        <span class="text-[10px] text-gray-500 font-mono">${o.shipping_address || 'Pincode: 560001'}</span>
-      </td>
-      <td class="py-3 px-3">
-        <span class="font-medium text-gray-700 block text-xs">Standard Parcel (0.75 kg)</span>
-        <span class="text-[10px] text-gray-400">${(o.items && o.items.length) || 1} Item(s)</span>
-      </td>
-      <td class="py-3 px-3">
-        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">
-          ${o.status || 'Confirmed'}
-        </span>
-      </td>
-      <td class="py-3 px-3 text-right">
-        <button 
-          onclick="triggerShiprocketAutoDispatch('${o.id}', '${o.order_number}', '${o.customer_email}', '${escapeJs(o.customer_name)}')"
-          class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] shadow-sm flex items-center space-x-1 ml-auto"
-        >
-          <i data-lucide="send" class="w-3 h-3"></i>
-          <span>Create AWB & Dispatch</span>
-        </button>
-      </td>
-    </tr>
-  `).join('');
+  tbody.innerHTML = pendingShipments.map(o => {
+    const est = calculateShiprocketEstimatedFee(o, 'air');
+
+    return `
+      <tr class="hover:bg-gray-50 transition">
+        <td class="py-3 px-3">
+          <span class="font-mono font-bold text-fyn-forest block">${o.order_number}</span>
+          <span class="text-[10px] text-gray-400">${o.customer_name || 'Explorer'}</span>
+        </td>
+        <td class="py-3 px-3">
+          <span class="font-bold text-gray-800 block text-xs">${o.city || 'India'}</span>
+          <span class="text-[10px] text-gray-500 font-mono">${o.shipping_address || 'Pincode: 560001'}</span>
+        </td>
+        <td class="py-3 px-3">
+          <span class="font-medium text-gray-700 block text-xs">Parcel: ${est.weightKg} kg</span>
+          <span class="text-[10px] text-gray-400">${(o.items && o.items.length) || 1} Item(s)</span>
+        </td>
+        <td class="py-3 px-3">
+          <div class="flex flex-col">
+            <span class="font-extrabold text-blue-900 text-xs bg-blue-50 px-2 py-0.5 rounded border border-blue-200 inline-block">
+              ₹${est.totalWithTax} est.
+            </span>
+            <span class="text-[9px] text-blue-600 font-medium mt-0.5">${est.courierName}</span>
+          </div>
+        </td>
+        <td class="py-3 px-3 text-right">
+          <button 
+            onclick="triggerShiprocketAutoDispatch('${o.id}', '${o.order_number}', '${o.customer_email}', '${escapeJs(o.customer_name)}')"
+            class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px] shadow-sm flex items-center space-x-1 ml-auto"
+          >
+            <i data-lucide="send" class="w-3 h-3"></i>
+            <span>Create AWB & Dispatch</span>
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
 
   if (window.lucide) lucide.createIcons();
 }

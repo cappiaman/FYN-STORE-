@@ -363,6 +363,10 @@
             <p class="text-xs text-gray-500">From status updates to carrier selection and customer tracking notifications.</p>
           </div>
           <div class="flex items-center space-x-2">
+            <a href="fulfillment.html" target="_blank" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center space-x-1.5 shadow-sm transition">
+              <i data-lucide="package-check" class="w-3.5 h-3.5"></i>
+              <span>Open Dedicated Fulfillment Hub ↗</span>
+            </a>
             <select id="order-status-filter" onchange="filterOrders(this.value)" class="text-xs px-3 py-1.5 rounded-lg border border-gray-200 bg-white">
               <option value="All">All Statuses</option>
               <option value="Pending">Pending Action</option>
@@ -836,8 +840,8 @@
                   <tr>
                     <th class="py-2.5 px-3">Order #</th>
                     <th class="py-2.5 px-3">Destination City & Pin</th>
-                    <th class="py-2.5 px-3">Items / Weight</th>
-                    <th class="py-2.5 px-3">Status</th>
+                    <th class="py-2.5 px-3">Parcel Weight</th>
+                    <th class="py-2.5 px-3">Estimated Shiprocket Fee</th>
                     <th class="py-2.5 px-3 text-right">Shiprocket Action</th>
                   </tr>
                 </thead>
