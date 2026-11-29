@@ -65,6 +65,8 @@ const DEFAULT_PRODUCTS_INR = [
     rating: 4.9,
     reviews_count: 142,
     badge: "Bestseller",
+    weight_kg: 0.85,
+    free_shipping: false,
     sizes: ["S", "M", "L", "XL", "XXL"],
     orders_count: 42,
     units_sold: 48,
@@ -85,6 +87,8 @@ const DEFAULT_PRODUCTS_INR = [
     rating: 4.8,
     reviews_count: 98,
     badge: "Essential",
+    weight_kg: 0.35,
+    free_shipping: false,
     sizes: ["XS", "S", "M", "L", "XL", "XXL"],
     orders_count: 36,
     units_sold: 52,
@@ -105,6 +109,8 @@ const DEFAULT_PRODUCTS_INR = [
     rating: 4.9,
     reviews_count: 76,
     badge: "Limited Drop",
+    weight_kg: 0.70,
+    free_shipping: false,
     sizes: ["S", "M", "L", "XL"],
     orders_count: 24,
     units_sold: 28,
@@ -125,6 +131,8 @@ const DEFAULT_PRODUCTS_INR = [
     rating: 5.0,
     reviews_count: 64,
     badge: "Flagship",
+    weight_kg: 1.15,
+    free_shipping: true,
     sizes: ["32 Liters / One Size"],
     orders_count: 29,
     units_sold: 31,
@@ -145,6 +153,8 @@ const DEFAULT_PRODUCTS_INR = [
     rating: 4.9,
     reviews_count: 53,
     badge: "Heavy Duty",
+    weight_kg: 1.25,
+    free_shipping: true,
     sizes: ["45 Liters / Standard"],
     orders_count: 21,
     units_sold: 23,
@@ -165,6 +175,8 @@ const DEFAULT_PRODUCTS_INR = [
     rating: 4.8,
     reviews_count: 88,
     badge: "Iconic",
+    weight_kg: 0.20,
+    free_shipping: false,
     sizes: ["Adjustable Brass Clasp"],
     orders_count: 38,
     units_sold: 44,
@@ -185,6 +197,8 @@ const DEFAULT_PRODUCTS_INR = [
     rating: 4.9,
     reviews_count: 112,
     badge: "Alpine Tested",
+    weight_kg: 0.40,
+    free_shipping: false,
     sizes: ["750 ml"],
     orders_count: 34,
     units_sold: 40,
@@ -205,6 +219,8 @@ const DEFAULT_PRODUCTS_INR = [
     rating: 4.7,
     reviews_count: 49,
     badge: "Wind-Engineered",
+    weight_kg: 0.45,
+    free_shipping: false,
     sizes: ["Compact Foldable"],
     orders_count: 18,
     units_sold: 21,
@@ -296,8 +312,10 @@ async function loadAllDashboardData() {
     loadAdminDiscounts(),
     loadAdminEmails(),
     loadAdminCustomers(),
-    loadCommunityApplicants()
+    loadCommunityApplicants(),
+    loadFreeShippingPolicy()
   ]);
+  loadShiprocketConfig();
   updateMetrics();
   renderCustomersTable();
   initDashboardCharts();
@@ -650,7 +668,7 @@ async function loadAdminProducts() {
 function renderProductsTable() {
   const tbody = document.getElementById('products-table-body');
   if (adminProducts.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-gray-400">No active products in catalog.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-gray-400">No active products in catalog.</td></tr>`;
     return;
   }
 
@@ -671,6 +689,14 @@ function renderProductsTable() {
         <td class="py-3 px-4 font-semibold text-gray-600">${p.category}</td>
         <td class="py-3 px-4 font-extrabold text-fyn-forest">${formatINR(p.price)}</td>
         
+        <!-- Shipping & Weight Rule -->
+        <td class="py-3 px-4">
+          <div class="flex flex-col space-y-1">
+            ${p.free_shipping ? '<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 w-fit">⚡ Free Shipping</span>' : '<span class="text-[10px] text-gray-500 font-medium">Standard</span>'}
+            <span class="text-[10px] font-semibold text-gray-500">${p.weight_kg !== undefined ? p.weight_kg : 0.45} kg</span>
+          </div>
+        </td>
+
         <!-- Stock with Inline Stepper -->
         <td class="py-3 px-4">
           <div class="flex items-center space-x-1.5">
@@ -748,6 +774,11 @@ function openAddProductModal() {
   document.getElementById('prod-image').value = 'brand_assets/products/fyn_sand_tee.jpg';
   document.getElementById('prod-desc').value = '';
 
+  const freeShipInput = document.getElementById('prod-free-shipping');
+  if (freeShipInput) freeShipInput.checked = false;
+  const weightInput = document.getElementById('prod-weight');
+  if (weightInput) weightInput.value = '0.45';
+
   document.getElementById('modal-product-form').classList.remove('hidden');
   if (window.lucide) lucide.createIcons();
 }
@@ -771,6 +802,11 @@ function openEditProductModal(productId) {
   document.getElementById('prod-quote').value = p.quote || '';
   document.getElementById('prod-image').value = p.image_url || '';
   document.getElementById('prod-desc').value = p.description || '';
+
+  const freeShipInput = document.getElementById('prod-free-shipping');
+  if (freeShipInput) freeShipInput.checked = !!p.free_shipping;
+  const weightInput = document.getElementById('prod-weight');
+  if (weightInput) weightInput.value = p.weight_kg !== undefined ? p.weight_kg : 0.45;
 
   // Set sizes checkboxes
   const sizes = Array.isArray(p.sizes) ? p.sizes : ['M', 'L'];
@@ -803,6 +839,9 @@ async function handleSaveProduct(e) {
   const imageUrl = document.getElementById('prod-image').value.trim();
   const desc = document.getElementById('prod-desc').value.trim();
 
+  const freeShipping = document.getElementById('prod-free-shipping') ? document.getElementById('prod-free-shipping').checked : false;
+  const weightKg = document.getElementById('prod-weight') ? (parseFloat(document.getElementById('prod-weight').value) || 0.45) : 0.45;
+
   // Selected sizes
   const selectedSizes = Array.from(document.querySelectorAll('input[name="prod-size"]:checked')).map(cb => cb.value);
 
@@ -818,6 +857,8 @@ async function handleSaveProduct(e) {
     image_url: imageUrl,
     description: desc,
     sizes: selectedSizes,
+    free_shipping: freeShipping,
+    weight_kg: weightKg,
     updated_at: new Date().toISOString()
   };
 
@@ -825,6 +866,11 @@ async function handleSaveProduct(e) {
     if (mode === 'edit' && prodId) {
       if (supabaseClient) {
         await supabaseClient.from('fyn_products').update(payload).eq('id', prodId);
+      }
+      const pIdx = adminProducts.findIndex(item => item.id === prodId);
+      if (pIdx !== -1) {
+        adminProducts[pIdx] = { ...adminProducts[pIdx], ...payload };
+        localStorage.setItem('fyn_products_cache', JSON.stringify(adminProducts));
       }
       alert(`Product "${name}" updated successfully!`);
     } else {
@@ -2658,8 +2704,76 @@ function loadShiprocketConfig() {
   } catch (e) {}
 }
 
+async function saveFreeShippingPolicy() {
+  const thresholdInput = document.getElementById('cfg-free-shipping-threshold');
+  const weightInput = document.getElementById('cfg-free-shipping-weight');
+  const flatFeeInput = document.getElementById('cfg-flat-shipping-fee');
+
+  const thresholdAmount = thresholdInput ? (parseFloat(thresholdInput.value) || 1999) : 1999;
+  const maxWeightKg = weightInput ? (parseFloat(weightInput.value) || 2.5) : 2.5;
+  const flatFee = flatFeeInput ? (parseFloat(flatFeeInput.value) || 149) : 149;
+
+  const policy = {
+    thresholdAmount,
+    maxWeightKg,
+    flatFee,
+    updated_at: new Date().toISOString()
+  };
+
+  localStorage.setItem('fyn_shipping_policy', JSON.stringify(policy));
+
+  try {
+    if (supabaseClient) {
+      await supabaseClient.from('fyn_store_settings').upsert({
+        key: 'shipping_policy',
+        value: policy,
+        updated_at: new Date().toISOString()
+      });
+    }
+  } catch (e) {
+    console.warn("Could not sync shipping policy to supabase:", e);
+  }
+
+  alert(`Free Shipping Rules saved successfully!\n• Minimum Cart Amount: ₹${thresholdAmount.toLocaleString('en-IN')}\n• Maximum Weight Allowance: ${maxWeightKg} kg\n• Flat Fee (Below Threshold): ₹${flatFee}`);
+}
+
+async function loadFreeShippingPolicy() {
+  let policy = { thresholdAmount: 1999, maxWeightKg: 2.5, flatFee: 149 };
+
+  try {
+    if (supabaseClient) {
+      const { data, error } = await supabaseClient
+        .from('fyn_store_settings')
+        .select('value')
+        .eq('key', 'shipping_policy')
+        .single();
+      if (!error && data && data.value) {
+        policy = { ...policy, ...data.value };
+        localStorage.setItem('fyn_shipping_policy', JSON.stringify(policy));
+      }
+    }
+  } catch (e) {}
+
+  const saved = localStorage.getItem('fyn_shipping_policy');
+  if (saved) {
+    try {
+      const parsed = JSON.parse(saved);
+      policy = { ...policy, ...parsed };
+    } catch (e) {}
+  }
+
+  const thresholdInput = document.getElementById('cfg-free-shipping-threshold');
+  const weightInput = document.getElementById('cfg-free-shipping-weight');
+  const flatFeeInput = document.getElementById('cfg-flat-shipping-fee');
+
+  if (thresholdInput) thresholdInput.value = policy.thresholdAmount;
+  if (weightInput) weightInput.value = policy.maxWeightKg;
+  if (flatFeeInput) flatFeeInput.value = policy.flatFee;
+}
+
 function renderShiprocketOrders() {
   loadShiprocketConfig();
+  loadFreeShippingPolicy();
   const tbody = document.getElementById('shiprocket-orders-table');
   if (!tbody) return;
 

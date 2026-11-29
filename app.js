@@ -43,6 +43,8 @@ const BRAND_PRODUCTS_INR = [
     rating: 4.9,
     reviews_count: 142,
     badge: "Bestseller",
+    weight_kg: 0.85,
+    free_shipping: false,
     description: "Crafted from luxury 480 GSM heavyweight French terry in signature FYN Forest Green. Features the iconic embroidered sparkle emblem, ribbed side gussets, and structured double-layer hood."
   },
   {
@@ -60,6 +62,8 @@ const BRAND_PRODUCTS_INR = [
     rating: 4.8,
     reviews_count: 98,
     badge: "Popular",
+    weight_kg: 0.35,
+    free_shipping: false,
     description: "Tailored in contemporary relaxed drop-shoulder silhouette using Sand White organic combed cotton. Features the bold FYN FIND YOUR NORTH branding and breathable weave."
   },
   {
@@ -77,6 +81,8 @@ const BRAND_PRODUCTS_INR = [
     rating: 4.9,
     reviews_count: 57,
     badge: "Winter Drop",
+    weight_kg: 0.65,
+    free_shipping: true,
     description: "Technical weatherproof shell built to conquer high-altitude gusts in Spiti and Kedarkantha. Features seam-sealed zippers, articulated storm hood, and cinch hem."
   },
   {
@@ -94,6 +100,8 @@ const BRAND_PRODUCTS_INR = [
     rating: 4.8,
     reviews_count: 73,
     badge: "Essential",
+    weight_kg: 0.30,
+    free_shipping: false,
     description: "Everyday luxury travel t-shirt engineered from soft combed bio-washed cotton. Features subtle FYN chest embroidery and mountain silhouette collar tag."
   },
   {
@@ -111,6 +119,8 @@ const BRAND_PRODUCTS_INR = [
     rating: 4.9,
     reviews_count: 64,
     badge: "Trending",
+    weight_kg: 0.75,
+    free_shipping: false,
     description: "Heritage crewneck designed for twilight basecamp warmth. Pre-shrunk cotton terry with reinforced stitching and embossed FYN mountain coordinates."
   },
   {
@@ -128,6 +138,8 @@ const BRAND_PRODUCTS_INR = [
     rating: 4.9,
     reviews_count: 38,
     badge: "Kids & Youth",
+    weight_kg: 0.55,
+    free_shipping: false,
     description: "Specially tailored for youth, boys, girls and kids. Ultra-soft hypoallergenic combed fleece with child-safe drawstrings and iconic reflective FYN mountain patch."
   },
 
@@ -147,6 +159,8 @@ const BRAND_PRODUCTS_INR = [
     rating: 5.0,
     reviews_count: 89,
     badge: "Flagship",
+    weight_kg: 1.15,
+    free_shipping: true,
     description: "Heavy-duty tactical and commute backpack built from 1000D Cordura in Forest Green. Features ergonomic chest straps, load lifters, YKK water-guard zippers, and modular compartments."
   },
   {
@@ -164,6 +178,8 @@ const BRAND_PRODUCTS_INR = [
     rating: 4.9,
     reviews_count: 63,
     badge: "High Performance",
+    weight_kg: 1.25,
+    free_shipping: true,
     description: "Engineered for weekend escapes and international expeditions. 42L capacity with dedicated ventilated sneaker compartment, tech organizer, and matching toiletry dop-kit."
   },
   {
@@ -181,6 +197,8 @@ const BRAND_PRODUCTS_INR = [
     rating: 5.0,
     reviews_count: 114,
     badge: "Gift Choice",
+    weight_kg: 0.45,
+    free_shipping: false,
     description: "Sleek pro-grade stainless steel flask finished in matte Forest Green powder coating. Keeps hot 24h, cold 48h. Includes a matching FYN embossed luggage tag for world travel."
   },
   {
@@ -198,6 +216,8 @@ const BRAND_PRODUCTS_INR = [
     rating: 4.8,
     reviews_count: 49,
     badge: "Popular",
+    weight_kg: 0.50,
+    free_shipping: false,
     description: "Featherweight 18L daypack packs down into its own internal pocket. Ideal for day hikes, city exploration, and youth day trips."
   },
   {
@@ -215,6 +235,8 @@ const BRAND_PRODUCTS_INR = [
     rating: 4.9,
     reviews_count: 67,
     badge: "Staff Pick",
+    weight_kg: 0.25,
+    free_shipping: false,
     description: "Keep boarding passes, chargers, SSDs, and passport organized in high-density compartmentalized pockets with water-resistant zips."
   },
 
@@ -234,6 +256,8 @@ const BRAND_PRODUCTS_INR = [
     rating: 4.9,
     reviews_count: 76,
     badge: "Essential",
+    weight_kg: 0.20,
+    free_shipping: false,
     description: "Low-profile 6-panel unstructured dad cap crafted from durable washed chino twill. Features 3D embroidered FYN branding, curved visor, and embossed brass clasp."
   },
   {
@@ -251,6 +275,8 @@ const BRAND_PRODUCTS_INR = [
     rating: 4.7,
     reviews_count: 52,
     badge: "New",
+    weight_kg: 0.45,
+    free_shipping: false,
     description: "Compact, aerodynamic travel umbrella engineered to withstand 60 km/h winds without inverting. Features auto open/close mechanism and subtle FYN wordmark print."
   },
   {
@@ -268,6 +294,8 @@ const BRAND_PRODUCTS_INR = [
     rating: 4.8,
     reviews_count: 41,
     badge: "Eco Friendly",
+    weight_kg: 0.30,
+    free_shipping: false,
     description: "Set of 3 reusable, high-durability craft travel bags with twisted forest green cotton cords and distinctive mountain contour print."
   },
   {
@@ -285,6 +313,8 @@ const BRAND_PRODUCTS_INR = [
     rating: 4.9,
     reviews_count: 58,
     badge: "Winter Warmth",
+    weight_kg: 0.18,
+    free_shipping: false,
     description: "Non-scratchy pure merino wool knit beanie engineered to trap radiant body heat while breathing freely during strenuous climbs."
   },
   {
@@ -302,6 +332,8 @@ const BRAND_PRODUCTS_INR = [
     rating: 5.0,
     reviews_count: 91,
     badge: "Collector",
+    weight_kg: 0.22,
+    free_shipping: false,
     description: "Solid milled brass functional magnetic compass paired with a quick-release climbing grade accessory carabiner. Precision etched with the FYN creed."
   }
 ];
@@ -315,8 +347,113 @@ let currentSort = 'featured';
 let cart = JSON.parse(sessionStorage.getItem('fyn_cart_inr') || localStorage.getItem('fyn_cart_inr') || '[]');
 let activeDiscount = JSON.parse(sessionStorage.getItem('fyn_discount_inr') || localStorage.getItem('fyn_discount_inr') || 'null');
 let currentCustomer = JSON.parse(localStorage.getItem('fyn_customer_user') || 'null');
-const SHIPPING_THRESHOLD_INR = 1999.00;
-const FLAT_SHIPPING_FEE_INR = 149.00;
+
+// Dynamic Shipping & Logistics Rules
+let dynamicShippingPolicy = {
+  thresholdAmount: 1999.00,
+  maxWeightKg: 2.5,
+  flatFee: 149.00
+};
+
+function getShippingPolicy() {
+  try {
+    const saved = localStorage.getItem('fyn_shipping_policy');
+    if (saved) {
+      dynamicShippingPolicy = { ...dynamicShippingPolicy, ...JSON.parse(saved) };
+    }
+  } catch (e) {}
+  return dynamicShippingPolicy;
+}
+
+async function syncShippingPolicyFromCloud() {
+  try {
+    if (supabaseClient) {
+      const { data, error } = await supabaseClient
+        .from('fyn_store_settings')
+        .select('value')
+        .eq('key', 'shipping_policy')
+        .single();
+      if (!error && data && data.value) {
+        dynamicShippingPolicy = { ...dynamicShippingPolicy, ...data.value };
+        localStorage.setItem('fyn_shipping_policy', JSON.stringify(dynamicShippingPolicy));
+        updateCartUI();
+      }
+    }
+  } catch (e) {}
+}
+
+function calculateCartShipping(cartItems, subtotal) {
+  if (!cartItems || cartItems.length === 0 || subtotal === 0) {
+    return {
+      shippingFee: 0,
+      qualifiesFreeShipping: true,
+      reason: 'empty',
+      cartWeight: 0,
+      threshold: dynamicShippingPolicy.thresholdAmount,
+      maxWeightKg: dynamicShippingPolicy.maxWeightKg,
+      flatFee: dynamicShippingPolicy.flatFee
+    };
+  }
+
+  const policy = getShippingPolicy();
+  const cartWeight = cartItems.reduce((sum, item) => {
+    const w = item.weight_kg !== undefined ? Number(item.weight_kg) : 0.45;
+    return sum + (w * (item.quantity || 1));
+  }, 0);
+
+  // 1. Any product with free_shipping unlocks free shipping
+  const hasFreeShipItem = cartItems.some(i => i.free_shipping === true || i.free_shipping === 'true');
+
+  // 2. Or subtotal meets amount threshold AND total weight does not exceed max weight
+  const meetsAmount = subtotal >= policy.thresholdAmount;
+  const withinWeight = cartWeight <= policy.maxWeightKg;
+
+  if (hasFreeShipItem) {
+    return {
+      shippingFee: 0,
+      qualifiesFreeShipping: true,
+      reason: 'product_override',
+      cartWeight,
+      threshold: policy.thresholdAmount,
+      maxWeightKg: policy.maxWeightKg,
+      flatFee: policy.flatFee
+    };
+  }
+
+  if (meetsAmount && withinWeight) {
+    return {
+      shippingFee: 0,
+      qualifiesFreeShipping: true,
+      reason: 'threshold_met',
+      cartWeight,
+      threshold: policy.thresholdAmount,
+      maxWeightKg: policy.maxWeightKg,
+      flatFee: policy.flatFee
+    };
+  }
+
+  if (meetsAmount && !withinWeight) {
+    return {
+      shippingFee: policy.flatFee,
+      qualifiesFreeShipping: false,
+      reason: 'weight_exceeded',
+      cartWeight,
+      threshold: policy.thresholdAmount,
+      maxWeightKg: policy.maxWeightKg,
+      flatFee: policy.flatFee
+    };
+  }
+
+  return {
+    shippingFee: policy.flatFee,
+    qualifiesFreeShipping: false,
+    reason: 'below_threshold',
+    cartWeight,
+    threshold: policy.thresholdAmount,
+    maxWeightKg: policy.maxWeightKg,
+    flatFee: policy.flatFee
+  };
+}
 
 document.addEventListener('DOMContentLoaded', async () => {
   initWebMCPTools();
@@ -324,6 +461,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initCustomerUI();
   initQuotes();
   parseUrlFilters();
+  syncShippingPolicyFromCloud();
   await loadProducts();
   updateCartUI();
 });
@@ -471,6 +609,11 @@ function generateProductCardHTML(product) {
           ${discountPercent ? `
             <span class="inline-block px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-600 text-white shadow-sm border border-white/20">
               -${discountPercent}%
+            </span>
+          ` : ''}
+          ${product.free_shipping ? `
+            <span class="inline-block px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-700 text-white shadow-sm border border-white/20">
+              ⚡ Free Shipping
             </span>
           ` : ''}
         </div>
@@ -741,6 +884,8 @@ function addToCart(productId) {
       image_url: product.image_url,
       quote: product.quote,
       category: product.category,
+      weight_kg: product.weight_kg !== undefined ? Number(product.weight_kg) : 0.45,
+      free_shipping: !!product.free_shipping,
       quantity: 1
     });
   }
@@ -843,8 +988,8 @@ function updateCalculations(subtotal) {
     }
   }
 
-  const qualifiesFreeShipping = subtotal >= SHIPPING_THRESHOLD_INR || subtotal === 0;
-  const shippingFee = (qualifiesFreeShipping || subtotal === 0) ? 0 : FLAT_SHIPPING_FEE_INR;
+  const shippingCalc = calculateCartShipping(cart, subtotal);
+  const shippingFee = shippingCalc.shippingFee;
   const total = Math.max(0, subtotal - discountAmount + shippingFee);
 
   document.getElementById('cart-subtotal').innerText = formatINR(subtotal);
@@ -854,18 +999,27 @@ function updateCalculations(subtotal) {
   // Free shipping progress
   const progressBar = document.getElementById('shipping-progress-bar');
   const progressText = document.getElementById('shipping-progress-text');
-  if (subtotal >= SHIPPING_THRESHOLD_INR) {
+  if (shippingCalc.qualifiesFreeShipping) {
     progressBar.style.width = '100%';
     progressBar.classList.add('bg-green-600');
-    progressBar.classList.remove('bg-fyn-forest');
-    progressText.innerText = '✨ You have unlocked FREE Express Shipping across India!';
+    progressBar.classList.remove('bg-fyn-forest', 'bg-amber-600');
+    if (shippingCalc.reason === 'product_override') {
+      progressText.innerText = '⚡ Special Offer: 100% Free Shipping unlocked by product in cart!';
+    } else {
+      progressText.innerText = `✨ Unlocked FREE Shipping (${shippingCalc.cartWeight.toFixed(2)} kg / limit ${shippingCalc.maxWeightKg} kg)!`;
+    }
+  } else if (shippingCalc.reason === 'weight_exceeded') {
+    progressBar.style.width = '100%';
+    progressBar.classList.add('bg-amber-600');
+    progressBar.classList.remove('bg-green-600', 'bg-fyn-forest');
+    progressText.innerText = `Heavy shipment (${shippingCalc.cartWeight.toFixed(2)} kg > ${shippingCalc.maxWeightKg} kg limit). Flat ₹${shippingCalc.flatFee} courier applies.`;
   } else {
-    const remaining = (SHIPPING_THRESHOLD_INR - subtotal);
-    const percent = Math.min(100, (subtotal / SHIPPING_THRESHOLD_INR) * 100);
+    const remaining = Math.max(0, shippingCalc.threshold - subtotal);
+    const percent = Math.min(100, (subtotal / shippingCalc.threshold) * 100);
     progressBar.style.width = `${percent}%`;
     progressBar.classList.add('bg-fyn-forest');
-    progressBar.classList.remove('bg-green-600');
-    progressText.innerText = `Add ${formatINR(remaining)} more for FREE Express Shipping`;
+    progressBar.classList.remove('bg-green-600', 'bg-amber-600');
+    progressText.innerText = `Add ${formatINR(remaining)} more for FREE Express Shipping (Up to ${shippingCalc.maxWeightKg} kg)`;
   }
 
   // Discount row
@@ -1071,7 +1225,8 @@ function confirmBankSimulatorPayment() {
 function copyUPILink() {
   const subtotal = cart.reduce((sum, i) => sum + (i.price * i.quantity), 0);
   let discountAmount = activeDiscount ? ((subtotal * (activeDiscount.discount_percent || 0)) / 100 + (activeDiscount.discount_amount || 0)) : 0;
-  const shippingFee = (subtotal >= SHIPPING_THRESHOLD_INR) ? 0 : FLAT_SHIPPING_FEE_INR;
+  const shippingCalc = calculateCartShipping(cart, subtotal);
+  const shippingFee = shippingCalc.shippingFee;
   const total = Math.max(0, subtotal - discountAmount + shippingFee);
 
   const merchantUpi = localStorage.getItem('fyn_merchant_upi_id') || 'aman.cappi@paytm';
@@ -1116,7 +1271,8 @@ async function processPayment(e) {
       discountAmount = activeDiscount.discount_amount;
     }
   }
-  const shippingFee = (subtotal >= SHIPPING_THRESHOLD_INR) ? 0 : FLAT_SHIPPING_FEE_INR;
+  const shippingCalc = calculateCartShipping(cart, subtotal);
+  const shippingFee = shippingCalc.shippingFee;
   const totalAmount = Math.max(0, subtotal - discountAmount + shippingFee);
 
   const orderNumber = 'FYN-IND-' + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000);
