@@ -662,25 +662,36 @@ function generateProductCardHTML(product) {
         </div>
 
         <!-- Price & Action in INR -->
-        <div class="pt-3 border-t border-gray-100 flex items-center justify-between mt-auto">
+        <div class="pt-3 border-t border-gray-100 flex items-center justify-between mt-auto gap-2">
           <div>
-            <div class="text-base font-extrabold text-fyn-forest-dark">
+            <div class="text-base font-extrabold text-fyn-forest-dark whitespace-nowrap">
               ${formatINR(product.price)}
             </div>
             ${product.original_price ? `
-              <div class="text-[11px] text-gray-400 line-through">
+              <div class="text-[11px] text-gray-400 line-through whitespace-nowrap">
                 ${formatINR(product.original_price)}
               </div>
             ` : ''}
           </div>
 
-          <button 
-            onclick="addToCart('${product.id}')"
-            class="fyn-btn-primary px-4 py-2 rounded-xl text-xs font-bold flex items-center space-x-1.5 uppercase tracking-wider"
-          >
-            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-            <span>Add</span>
-          </button>
+          <div class="flex items-center space-x-1.5 flex-shrink-0">
+            <button 
+              onclick="addToCart('${product.id}')"
+              class="px-2.5 py-1.5 rounded-xl border border-fyn-forest/30 text-fyn-forest bg-fyn-forest/5 hover:bg-fyn-forest/15 text-xs font-bold flex items-center space-x-1 uppercase tracking-wider transition"
+              title="Add to Bag"
+            >
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Bag</span>
+            </button>
+            <button 
+              onclick="quickBuyNow('${product.id}')"
+              class="fyn-btn-primary px-3 py-1.5 rounded-xl text-xs font-bold flex items-center space-x-1 uppercase tracking-wider shadow-sm hover:shadow transition"
+              title="Instant 1-Click Fast Checkout"
+            >
+              <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-300 fill-amber-300"></i>
+              <span>Buy Now</span>
+            </button>
+          </div>
         </div>
 
       </div>
@@ -1210,18 +1221,27 @@ function openQuickView(productId) {
         </div>
       </div>
 
-      <div class="pt-6 border-t border-gray-100 flex items-center justify-between mt-6">
+      <div class="pt-6 border-t border-gray-100 flex items-center justify-between mt-6 gap-3">
         <div>
           <span class="text-xl font-extrabold text-fyn-forest-dark">${formatINR(product.price)}</span>
           ${product.original_price ? `<span class="text-xs text-gray-400 line-through ml-2">${formatINR(product.original_price)}</span>` : ''}
         </div>
-        <button 
-          onclick="addToCart('${product.id}'); closeQuickViewModal();" 
-          class="px-6 py-2.5 rounded-xl bg-fyn-forest text-white text-xs font-bold hover:bg-fyn-forest-light flex items-center space-x-2 shadow"
-        >
-          <i data-lucide="shopping-bag" class="w-4 h-4"></i>
-          <span>Add To Bag</span>
-        </button>
+        <div class="flex items-center space-x-2">
+          <button 
+            onclick="addToCart('${product.id}'); closeQuickViewModal();" 
+            class="px-4 py-2.5 rounded-xl border border-fyn-forest/30 text-fyn-forest bg-fyn-forest/5 hover:bg-fyn-forest/15 text-xs font-bold flex items-center space-x-1.5 transition"
+          >
+            <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+            <span>Add To Bag</span>
+          </button>
+          <button 
+            onclick="quickBuyNow('${product.id}')" 
+            class="px-5 py-2.5 rounded-xl bg-fyn-forest text-white text-xs font-bold hover:bg-fyn-forest-light flex items-center space-x-1.5 shadow-sm hover:shadow transition"
+          >
+            <i data-lucide="zap" class="w-4 h-4 text-amber-300 fill-amber-300"></i>
+            <span>⚡ Buy Now</span>
+          </button>
+        </div>
       </div>
     </div>
   `;
@@ -1792,7 +1812,54 @@ function togglePaymentFields(type) {
   if (window.lucide) lucide.createIcons();
 }
 
-function openCheckoutModal() {
+function focusCheckoutAddress() {
+  const addr = document.getElementById('cust-address') || document.getElementById('checkout-address');
+  if (addr) {
+    addr.focus();
+    addr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+}
+
+function showFloatingToast(msg) {
+  let toast = document.getElementById('fyn-global-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'fyn-global-toast';
+    toast.className = 'fixed bottom-6 right-6 z-[9999] px-4 py-3 bg-fyn-forest text-white text-xs font-bold rounded-xl shadow-2xl flex items-center space-x-2 transform transition-all duration-300 opacity-0 translate-y-4';
+    document.body.appendChild(toast);
+  }
+  toast.innerHTML = `<i data-lucide="check-circle" class="w-4 h-4 text-emerald-400 flex-shrink-0"></i><span>${msg}</span>`;
+  if (window.lucide) lucide.createIcons();
+  toast.classList.remove('opacity-0', 'translate-y-4');
+  toast.classList.add('opacity-100', 'translate-y-0');
+  setTimeout(() => {
+    toast.classList.remove('opacity-100', 'translate-y-0');
+    toast.classList.add('opacity-0', 'translate-y-4');
+  }, 4000);
+}
+
+// ⚡ Buy Now Instant Checkout Function
+function quickBuyNow(productId) {
+  const product = productsList.find(p => p.id === productId);
+  if (!product) return;
+
+  // Add or ensure product is in cart
+  const existing = cart.find(i => i.id === productId);
+  if (!existing) {
+    cart.push({ ...product, quantity: 1 });
+  }
+  saveCart();
+  updateCartUI();
+
+  // Close modals
+  closeQuickViewModal();
+  closeCartDrawer();
+
+  // Trigger 1-Click Fast Checkout
+  openCheckoutModal(true);
+}
+
+function openCheckoutModal(isQuickBuy = false) {
   selectedShippingSpeed = 'standard';
   closeCartDrawer();
   syncPaymentSettingsFromCloud();
@@ -1809,18 +1876,31 @@ function openCheckoutModal() {
   const addrInput = document.getElementById('cust-address') || document.getElementById('checkout-address');
   const cityInput = document.getElementById('cust-city') || document.getElementById('checkout-city');
   const postalInput = document.getElementById('cust-zip') || document.getElementById('checkout-postal');
+  const banner = document.getElementById('fast-checkout-banner');
+  const bannerDesc = document.getElementById('fast-checkout-desc');
 
   if (currentCustomer) {
-    if (nameInput && !nameInput.value) nameInput.value = currentCustomer.full_name || '';
-    if (emailInput && !emailInput.value) emailInput.value = currentCustomer.email || '';
-    if (phoneInput && !phoneInput.value) phoneInput.value = currentCustomer.phone || '';
-    if (addrInput && !addrInput.value) addrInput.value = currentCustomer.shipping_address || '';
-    if (cityInput && !cityInput.value) cityInput.value = currentCustomer.city || '';
-    if (postalInput && !postalInput.value) postalInput.value = currentCustomer.pincode || '';
+    if (nameInput) nameInput.value = currentCustomer.full_name || nameInput.value || '';
+    if (emailInput) emailInput.value = currentCustomer.email || emailInput.value || '';
+    if (phoneInput) phoneInput.value = currentCustomer.phone || phoneInput.value || '';
+    if (addrInput) addrInput.value = currentCustomer.shipping_address || addrInput.value || '';
+    if (cityInput) cityInput.value = currentCustomer.city || cityInput.value || '';
+    if (postalInput) postalInput.value = currentCustomer.pincode || postalInput.value || '';
+
+    if (currentCustomer.shipping_address) {
+      if (banner) banner.classList.remove('hidden');
+      if (bannerDesc) {
+        bannerDesc.innerText = `Delivering to: ${currentCustomer.full_name || 'Valued Customer'}, ${currentCustomer.shipping_address}, ${currentCustomer.city || ''} ${currentCustomer.pincode ? '- ' + currentCustomer.pincode : ''}`.trim();
+      }
+    } else if (banner) {
+      banner.classList.add('hidden');
+    }
+  } else if (banner) {
+    banner.classList.add('hidden');
   }
 
   // Pre-fill saved pincode if input empty
-  const savedPin = localStorage.getItem('fyn_user_pincode') || '560001';
+  const savedPin = (currentCustomer && currentCustomer.pincode) || localStorage.getItem('fyn_user_pincode') || '560001';
   if (postalInput && !postalInput.value) {
     postalInput.value = savedPin;
   }
@@ -1830,6 +1910,16 @@ function openCheckoutModal() {
 
   // Default to UPI payment method
   togglePaymentFields('upi');
+
+  // If Quick Buy and customer has saved address, smoothly highlight payment QR code
+  if (isQuickBuy && currentCustomer && currentCustomer.shipping_address) {
+    setTimeout(() => {
+      const paySection = document.getElementById('upi-payment-section') || document.getElementById('btn-pay-submit');
+      if (paySection) {
+        paySection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }, 200);
+  }
 
   if (window.lucide) lucide.createIcons();
 }
@@ -2008,9 +2098,38 @@ async function processPayment(e) {
     }
 
     // 3. Clear cart & open success modal
+    const orderedItems = [...cart];
     cart = [];
     saveCart();
     updateCartUI();
+
+    // 4. Automatically save / update customer delivery address for future 1-click checkout
+    try {
+      const emailMatch = (custEmail || '').trim().toLowerCase();
+      if (currentCustomer && (currentCustomer.email || '').toLowerCase() === emailMatch) {
+        currentCustomer.full_name = custName;
+        currentCustomer.phone = custPhone;
+        currentCustomer.shipping_address = custAddress;
+        currentCustomer.city = custCity;
+        currentCustomer.pincode = custZip;
+        localStorage.setItem('fyn_customer_user', JSON.stringify(currentCustomer));
+        localStorage.setItem('fyn_user_pincode', custZip);
+      }
+      if (supabaseClient && emailMatch) {
+        await supabaseClient
+          .from('fyn_customers')
+          .update({
+            full_name: custName,
+            phone: custPhone,
+            shipping_address: custAddress,
+            city: custCity,
+            pincode: custZip
+          })
+          .ilike('email', emailMatch);
+      }
+    } catch (e) {
+      console.warn("Could not sync customer shipping address:", e);
+    }
 
     closeCheckoutModal();
     if (payBtn) payBtn.disabled = false;
@@ -2046,7 +2165,7 @@ async function processPayment(e) {
     if (elSuccessQuote) elSuccessQuote.innerText = `"${randomQuote}"`;
 
     if (elSuccessItemsList) {
-      elSuccessItemsList.innerHTML = cart.map(item => `
+      elSuccessItemsList.innerHTML = orderedItems.map(item => `
         <div class="flex items-center justify-between text-[11px] py-1 border-b border-gray-100 last:border-0">
           <span class="font-semibold text-gray-800">${item.quantity}x ${item.name}</span>
           <span class="font-bold text-gray-900 font-mono">${formatINR(item.price * item.quantity)}</span>
@@ -2466,6 +2585,183 @@ function handleCustomerLogout() {
   closeCustomerProfileModal();
 }
 
+async function refreshCustomerProfileAddress() {
+  if (!currentCustomer) return;
+
+  // Try pulling latest address from Supabase if missing or needs sync
+  if (supabaseClient && currentCustomer.email) {
+    try {
+      const { data: custRow } = await supabaseClient
+        .from('fyn_customers')
+        .select('*')
+        .ilike('email', currentCustomer.email)
+        .maybeSingle();
+
+      if (custRow && (custRow.shipping_address || custRow.phone)) {
+        currentCustomer.full_name = custRow.full_name || currentCustomer.full_name;
+        currentCustomer.phone = custRow.phone || currentCustomer.phone;
+        currentCustomer.shipping_address = custRow.shipping_address || currentCustomer.shipping_address;
+        currentCustomer.city = custRow.city || currentCustomer.city;
+        currentCustomer.pincode = custRow.pincode || currentCustomer.pincode;
+        localStorage.setItem('fyn_customer_user', JSON.stringify(currentCustomer));
+        if (currentCustomer.pincode) localStorage.setItem('fyn_user_pincode', currentCustomer.pincode);
+      } else if (!currentCustomer.shipping_address) {
+        // Fallback: check most recent order
+        const { data: ordRow } = await supabaseClient
+          .from('fyn_orders')
+          .select('shipping_address, city, postal_code, customer_phone, customer_name')
+          .ilike('customer_email', currentCustomer.email)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (ordRow && ordRow.shipping_address) {
+          currentCustomer.shipping_address = ordRow.shipping_address;
+          currentCustomer.city = ordRow.city || '';
+          currentCustomer.pincode = ordRow.postal_code || '';
+          currentCustomer.phone = ordRow.customer_phone || currentCustomer.phone;
+          if (ordRow.customer_name) currentCustomer.full_name = ordRow.customer_name;
+          localStorage.setItem('fyn_customer_user', JSON.stringify(currentCustomer));
+          if (currentCustomer.pincode) localStorage.setItem('fyn_user_pincode', currentCustomer.pincode);
+
+          // Update fyn_customers table in Supabase
+          await supabaseClient
+            .from('fyn_customers')
+            .update({
+              shipping_address: ordRow.shipping_address,
+              city: ordRow.city,
+              pincode: ordRow.postal_code,
+              phone: ordRow.customer_phone,
+              full_name: currentCustomer.full_name
+            })
+            .ilike('email', currentCustomer.email);
+        }
+      }
+    } catch (e) {
+      console.warn("Could not sync customer profile address:", e);
+    }
+  }
+
+  // Populate Display Elements in Profile Modal
+  const elDisplayName = document.getElementById('profile-display-name');
+  const elDisplayPhone = document.getElementById('profile-display-phone');
+  const elDisplayAddress = document.getElementById('profile-display-address');
+  const elDisplayCityPin = document.getElementById('profile-display-citypin');
+  const elLegacySaved = document.getElementById('profile-saved-address');
+
+  if (elDisplayName) elDisplayName.innerText = currentCustomer.full_name || 'Valued Explorer';
+  if (elDisplayPhone) elDisplayPhone.innerText = currentCustomer.phone || '+91 Not specified';
+  if (elDisplayAddress) {
+    elDisplayAddress.innerText = currentCustomer.shipping_address
+      ? currentCustomer.shipping_address
+      : 'No delivery address saved yet. Click "Edit Address" to add your address for 1-click fast checkout.';
+  }
+  if (elDisplayCityPin) {
+    if (currentCustomer.city || currentCustomer.pincode) {
+      elDisplayCityPin.innerText = `${currentCustomer.city || ''} ${currentCustomer.pincode ? '• PIN ' + currentCustomer.pincode : ''}`.trim();
+    } else {
+      elDisplayCityPin.innerText = 'City / PIN not set';
+    }
+  }
+  if (elLegacySaved) {
+    elLegacySaved.innerText = `${currentCustomer.shipping_address || 'Address pending'}, ${currentCustomer.city || ''} ${currentCustomer.pincode ? '- ' + currentCustomer.pincode : ''}`.trim();
+  }
+
+  // Pre-fill Edit inputs
+  const editName = document.getElementById('profile-edit-name');
+  const editPhone = document.getElementById('profile-edit-phone');
+  const editAddr = document.getElementById('profile-edit-address');
+  const editCity = document.getElementById('profile-edit-city');
+  const editPin = document.getElementById('profile-edit-pincode');
+
+  if (editName) editName.value = currentCustomer.full_name || '';
+  if (editPhone) editPhone.value = currentCustomer.phone || '';
+  if (editAddr) editAddr.value = currentCustomer.shipping_address || '';
+  if (editCity) editCity.value = currentCustomer.city || '';
+  if (editPin) editPin.value = currentCustomer.pincode || '';
+}
+
+function toggleEditProfileAddress(forceShow) {
+  const form = document.getElementById('profile-address-form');
+  const view = document.getElementById('profile-address-display-view');
+  const btnLabel = document.getElementById('btn-toggle-profile-edit-label');
+  if (!form || !view) return;
+
+  const isFormHidden = form.classList.contains('hidden');
+  const showForm = (forceShow !== undefined) ? forceShow : isFormHidden;
+
+  if (showForm) {
+    form.classList.remove('hidden');
+    view.classList.add('hidden');
+    if (btnLabel) btnLabel.innerText = 'Cancel';
+  } else {
+    form.classList.add('hidden');
+    view.classList.remove('hidden');
+    if (btnLabel) btnLabel.innerText = 'Edit Address';
+  }
+  if (window.lucide) lucide.createIcons();
+}
+
+async function handleSaveProfileAddress(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  if (!currentCustomer) return;
+
+  const editName = (document.getElementById('profile-edit-name') || {}).value || currentCustomer.full_name;
+  const editPhone = (document.getElementById('profile-edit-phone') || {}).value || currentCustomer.phone;
+  const editAddr = (document.getElementById('profile-edit-address') || {}).value || '';
+  const editCity = (document.getElementById('profile-edit-city') || {}).value || '';
+  const editPin = (document.getElementById('profile-edit-pincode') || {}).value || '';
+
+  const saveBtn = document.getElementById('btn-save-profile-address');
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>Saving...</span>`;
+    if (window.lucide) lucide.createIcons();
+  }
+
+  // Update in-memory customer
+  currentCustomer.full_name = editName;
+  currentCustomer.phone = editPhone;
+  currentCustomer.shipping_address = editAddr;
+  currentCustomer.city = editCity;
+  currentCustomer.pincode = editPin;
+
+  // Save to localStorage
+  localStorage.setItem('fyn_customer_user', JSON.stringify(currentCustomer));
+  if (editPin) localStorage.setItem('fyn_user_pincode', editPin);
+
+  // Update in Supabase fyn_customers
+  try {
+    if (supabaseClient && currentCustomer.email) {
+      await supabaseClient
+        .from('fyn_customers')
+        .update({
+          full_name: editName,
+          phone: editPhone,
+          shipping_address: editAddr,
+          city: editCity,
+          pincode: editPin
+        })
+        .ilike('email', currentCustomer.email);
+    }
+  } catch (err) {
+    console.warn("Error updating fyn_customers address:", err);
+  }
+
+  // Switch back to display view and refresh
+  toggleEditProfileAddress(false);
+  await refreshCustomerProfileAddress();
+  initCustomerUI();
+
+  if (saveBtn) {
+    saveBtn.disabled = false;
+    saveBtn.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5"></i><span>Save Default Address</span>`;
+    if (window.lucide) lucide.createIcons();
+  }
+
+  showFloatingToast("✓ Default delivery address saved! 1-Click Buy Now checkout updated.");
+}
+
 async function openCustomerProfileModal() {
   if (!currentCustomer) return;
 
@@ -2473,10 +2769,9 @@ async function openCustomerProfileModal() {
   document.getElementById('profile-name').innerText = currentCustomer.full_name;
   document.getElementById('profile-email').innerText = currentCustomer.email;
   
-  const savedAddr = document.getElementById('profile-saved-address');
-  if (savedAddr) {
-    savedAddr.innerText = `${currentCustomer.shipping_address || 'Address pending'}, ${currentCustomer.city || ''} ${currentCustomer.pincode ? '- ' + currentCustomer.pincode : ''}`.trim();
-  }
+  // Refresh and show saved address
+  toggleEditProfileAddress(false);
+  await refreshCustomerProfileAddress();
 
   // Load customer orders from Supabase
   await loadCustomerOrders();
