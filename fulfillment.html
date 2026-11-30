@@ -99,32 +99,40 @@
   <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
     <!-- METRICS & DISPATCH OVERVIEW BANNER -->
-    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-      <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-xs">
-        <span class="text-[10px] font-bold text-amber-700 uppercase tracking-wider">1. New / Pending Orders</span>
+    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div class="bg-white p-3.5 rounded-2xl border border-gray-200 shadow-xs">
+        <span class="text-[10px] font-bold text-amber-700 uppercase tracking-wider">1. New / Pending</span>
         <h3 id="stat-pending-count" class="text-2xl font-brand font-extrabold text-amber-900 mt-0.5">0</h3>
-        <p class="text-[11px] text-gray-500">Need confirmation & packing</p>
+        <p class="text-[11px] text-gray-500">Need verification</p>
       </div>
-      <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-xs">
-        <span class="text-[10px] font-bold text-blue-700 uppercase tracking-wider">2. Packed & Ready to Ship</span>
+      <div class="bg-white p-3.5 rounded-2xl border border-gray-200 shadow-xs">
+        <span class="text-[10px] font-bold text-blue-700 uppercase tracking-wider">2. Ready to Ship</span>
         <h3 id="stat-ready-count" class="text-2xl font-brand font-extrabold text-blue-900 mt-0.5">0</h3>
-        <p class="text-[11px] text-gray-500">Ready for Shiprocket AWB</p>
+        <p class="text-[11px] text-gray-500">Packed / Manual Pickup</p>
       </div>
-      <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-xs">
-        <span class="text-[10px] font-bold text-purple-700 uppercase tracking-wider">3. In Transit (Shipped)</span>
+      <div class="bg-white p-3.5 rounded-2xl border border-gray-200 shadow-xs">
+        <span class="text-[10px] font-bold text-purple-700 uppercase tracking-wider">3. In Transit</span>
         <h3 id="stat-shipped-count" class="text-2xl font-brand font-extrabold text-purple-900 mt-0.5">0</h3>
-        <p class="text-[11px] text-gray-500">Out with Blue Dart / Delhivery</p>
+        <p class="text-[11px] text-gray-500">Out with courier</p>
       </div>
-      <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-xs">
-        <span class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">4. Successfully Fulfilled</span>
+      <div class="bg-white p-3.5 rounded-2xl border border-gray-200 shadow-xs">
+        <span class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">4. Fulfilled</span>
         <h3 id="stat-fulfilled-count" class="text-2xl font-brand font-extrabold text-emerald-900 mt-0.5">0</h3>
-        <p class="text-[11px] text-gray-500">Delivered & Closed</p>
+        <p class="text-[11px] text-gray-500">Delivered & closed</p>
+      </div>
+      <div onclick="setViewMode('cancelled')" class="bg-white p-3.5 rounded-2xl border border-red-200 shadow-xs cursor-pointer hover:bg-red-50/30 transition">
+        <span class="text-[10px] font-bold text-red-600 uppercase tracking-wider flex items-center justify-between">
+          <span>5. Cancelled</span>
+          <span class="text-[9px] text-red-500 underline">View ↗</span>
+        </span>
+        <h3 id="stat-cancelled-count" class="text-2xl font-brand font-extrabold text-red-900 mt-0.5">0</h3>
+        <p class="text-[11px] text-gray-500">Cancelled history</p>
       </div>
     </div>
 
     <!-- FILTER & VIEW TOGGLE TABS -->
     <div class="bg-white p-3 rounded-2xl border border-gray-200 flex flex-wrap items-center justify-between gap-3 shadow-xs">
-      <div class="flex items-center space-x-2">
+      <div class="flex items-center space-x-2 flex-wrap gap-y-2">
         <button onclick="setViewMode('pipeline')" id="btn-view-pipeline" class="px-3.5 py-1.5 rounded-xl bg-fyn-forest text-white font-bold text-xs flex items-center space-x-1.5 shadow-xs">
           <i data-lucide="columns-3" class="w-3.5 h-3.5"></i>
           <span>Fulfillment Pipeline (Stages)</span>
@@ -132,6 +140,10 @@
         <button onclick="setViewMode('list')" id="btn-view-list" class="px-3.5 py-1.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 font-bold text-xs flex items-center space-x-1.5">
           <i data-lucide="list" class="w-3.5 h-3.5"></i>
           <span>All Orders Table</span>
+        </button>
+        <button onclick="setViewMode('cancelled')" id="btn-view-cancelled" class="px-3.5 py-1.5 rounded-xl border border-red-200 text-red-700 hover:bg-red-50 font-bold text-xs flex items-center space-x-1.5">
+          <i data-lucide="x-circle" class="w-3.5 h-3.5 text-red-500"></i>
+          <span>Cancelled Orders History (<span id="tab-cancelled-count">0</span>)</span>
         </button>
       </div>
 
@@ -231,6 +243,41 @@
       </div>
     </div>
 
+    <!-- VIEW 3: CANCELLED ORDERS AUDIT & HISTORY -->
+    <div id="view-cancelled-container" class="hidden bg-white rounded-2xl border border-red-200 shadow-sm overflow-hidden">
+      <div class="p-4 bg-red-50/60 border-b border-red-100 flex items-center justify-between">
+        <div class="flex items-center space-x-2">
+          <div class="w-8 h-8 rounded-full bg-red-100 text-red-600 flex items-center justify-center">
+            <i data-lucide="x-circle" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h4 class="font-brand font-bold text-sm text-red-950">Cancelled Orders & Audit History</h4>
+            <p class="text-[11px] text-red-700">Archived cancellations, inventory return logs, and recovery actions</p>
+          </div>
+        </div>
+        <span class="text-xs font-bold font-mono text-red-800 bg-red-100 px-2.5 py-1 rounded-full border border-red-200" id="cancelled-history-badge">0 Cancelled Orders</span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs text-gray-600">
+          <thead class="bg-gray-50 text-gray-700 uppercase font-bold border-b border-gray-200 text-[10px]">
+            <tr>
+              <th class="py-3 px-4">Order # & Cancellation Date</th>
+              <th class="py-3 px-4">Customer</th>
+              <th class="py-3 px-4">Items</th>
+              <th class="py-3 px-4">Order Total (₹)</th>
+              <th class="py-3 px-4">Cancellation Reason</th>
+              <th class="py-3 px-4">Restock Status</th>
+              <th class="py-3 px-4 text-right">Recovery Actions</th>
+            </tr>
+          </thead>
+          <tbody id="cancelled-table-body" class="divide-y divide-gray-100">
+            <!-- Rendered dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
   </main>
 
   <!-- DISPATCH & LIVE SHIPROCKET COURIER SELECTION MODAL -->
@@ -320,12 +367,33 @@
           <input type="text" id="dispatch-awb" placeholder="Auto-generated upon confirmation (or enter manual AWB)" class="w-full px-3 py-2 rounded-lg border border-gray-300 font-mono text-xs font-bold text-fyn-forest">
         </div>
 
-        <div class="pt-3 flex justify-end space-x-2 border-t border-gray-100">
-          <button type="button" onclick="closeDispatchModal()" class="px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 font-bold">Cancel</button>
-          <button type="submit" id="btn-confirm-dispatch" class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold flex items-center space-x-1.5 shadow">
-            <i data-lucide="send" class="w-3.5 h-3.5"></i>
-            <span id="btn-confirm-dispatch-text">Confirm & Dispatch with Selected Courier</span>
-          </button>
+        <!-- Wallet-Safe Dispatch Notice -->
+        <div class="p-3 bg-blue-50/80 rounded-xl border border-blue-200 text-blue-900 text-xs space-y-1">
+          <div class="font-bold flex items-center gap-1.5 text-blue-950">
+            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
+            <span>Wallet-Safe Dispatch Mode Active</span>
+          </div>
+          <p class="text-[11px] text-blue-800">
+            Pushing to Shiprocket as <strong>Ready to Ship</strong> deducts <strong>₹0 from your wallet</strong>. The order appears in Shiprocket with the "Ship Now" button so you can pay and book pickup manually whenever you are ready.
+          </p>
+        </div>
+
+        <div class="pt-3 flex flex-col sm:flex-row items-center justify-between gap-2 border-t border-gray-100">
+          <button type="button" onclick="closeDispatchModal()" class="w-full sm:w-auto px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50 font-bold text-gray-700">Cancel</button>
+          
+          <div class="w-full sm:w-auto flex flex-col sm:flex-row gap-2">
+            <!-- 1. Send to Shiprocket Ready (₹0 Deduction) -->
+            <button type="button" id="btn-send-sr-ready" onclick="handleSendToShiprocketReady()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center justify-center space-x-1.5 shadow-xs transition">
+              <i data-lucide="package-check" class="w-3.5 h-3.5"></i>
+              <span>📦 Push to Shiprocket Ready (₹0 Wallet Deduction)</span>
+            </button>
+
+            <!-- 2. Direct Auto-Assign Courier (Deducts Courier Fee Now) -->
+            <button type="submit" id="btn-confirm-dispatch" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold flex items-center justify-center space-x-1.5 shadow-xs transition">
+              <i data-lucide="send" class="w-3.5 h-3.5"></i>
+              <span id="btn-confirm-dispatch-text">⚡ Direct Auto-Assign Courier</span>
+            </button>
+          </div>
         </div>
       </form>
     </div>
@@ -671,15 +739,19 @@
     }
 
     function isStage1(o) {
+      if (o.status === 'Cancelled' || o.status === 'Refunded / Cancelled') return false;
       return o.status === 'Pending' || o.status === 'Pending Verification' || !o.status;
     }
     function isStage2(o) {
+      if (o.status === 'Cancelled' || o.status === 'Refunded / Cancelled') return false;
       return o.status === 'Confirmed' || o.status === 'Processing';
     }
     function isStage3(o) {
+      if (o.status === 'Cancelled' || o.status === 'Refunded / Cancelled') return false;
       return o.status === 'Shipped';
     }
     function isStage4(o) {
+      if (o.status === 'Cancelled' || o.status === 'Refunded / Cancelled') return false;
       return o.status === 'Delivered';
     }
 
@@ -689,11 +761,21 @@
       const confirmedOrders = allOrders.filter(isStage2);
       const shippedOrders = allOrders.filter(isStage3);
       const deliveredOrders = allOrders.filter(isStage4);
+      const cancelledOrders = allOrders.filter(o => o.status === 'Cancelled' || o.status === 'Refunded / Cancelled');
 
       document.getElementById('stat-pending-count').innerText = pendingOrders.length;
       document.getElementById('stat-ready-count').innerText = confirmedOrders.length;
       document.getElementById('stat-shipped-count').innerText = shippedOrders.length;
       document.getElementById('stat-fulfilled-count').innerText = deliveredOrders.length;
+      if (document.getElementById('stat-cancelled-count')) {
+        document.getElementById('stat-cancelled-count').innerText = cancelledOrders.length;
+      }
+      if (document.getElementById('tab-cancelled-count')) {
+        document.getElementById('tab-cancelled-count').innerText = cancelledOrders.length;
+      }
+      if (document.getElementById('cancelled-history-badge')) {
+        document.getElementById('cancelled-history-badge').innerText = `${cancelledOrders.length} Cancelled Orders`;
+      }
 
       document.getElementById('badge-stage-pending').innerText = pendingOrders.length;
       document.getElementById('badge-stage-confirmed').innerText = confirmedOrders.length;
@@ -714,6 +796,7 @@
 
       renderPipeline(filtered);
       renderTable(filtered);
+      renderCancelledTable(filtered);
     }
 
     function renderPipeline(orders) {
@@ -759,7 +842,7 @@
 
             <div class="p-2 bg-blue-50/70 rounded-lg text-[10px] space-y-1 border border-blue-100">
               <div class="flex items-center justify-between text-blue-900 font-bold">
-                <span>Shiprocket Forward:</span>
+                <span>Estimated Courier Cost:</span>
                 <span>₹${est.forwardFreight} (${est.weightKg} kg)</span>
               </div>
               <div class="flex items-center justify-between text-amber-800 font-semibold text-[10px]">
@@ -797,31 +880,37 @@
             <div class="pt-1 flex flex-col gap-1.5 border-t border-gray-100">
               ${isStage1(o) ? `
                 <div class="flex items-center gap-1">
-                  <button onclick="advanceStage('${o.id}', 'Confirmed')" class="flex-1 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[10px] flex items-center justify-center space-x-1 shadow-xs">
-                    <i data-lucide="check" class="w-3 h-3"></i>
-                    <span>${o.status === 'Pending Verification' ? 'Verify & Confirm' : 'Confirm & Pack'}</span>
+                  <button onclick="handleQuickSendToReady('${o.id}')" class="flex-1 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[10px] flex items-center justify-center space-x-1 shadow-xs" title="Send order to Shiprocket Ready with ₹0 wallet deduction">
+                    <i data-lucide="package-check" class="w-3 h-3 text-fyn-gold"></i>
+                    <span>Ready to Ship (₹0)</span>
                   </button>
                   <button onclick="openFulfillModal('${o.id}')" class="px-2 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 font-bold text-[10px] flex items-center space-x-1" title="View live courier options & rates">
                     <i data-lucide="truck" class="w-3 h-3 text-blue-600"></i>
                     <span>Couriers</span>
                   </button>
-                  <button onclick="pushOrderToShiprocketDirect('${o.id}')" class="px-2 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[10px] flex items-center space-x-1 shadow-xs" title="Log order directly into Shiprocket account">
-                    <i data-lucide="send" class="w-3 h-3 text-fyn-gold"></i>
-                    <span>Push to SR</span>
+                  <button onclick="advanceStage('${o.id}', 'Confirmed')" class="px-2 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-[10px] flex items-center space-x-1" title="Confirm order details">
+                    <i data-lucide="check" class="w-3 h-3"></i>
+                    <span>Confirm</span>
                   </button>
                 </div>
               ` : ''}
 
               ${isStage2(o) ? `
-                <div class="flex items-center gap-1">
-                  <button onclick="openFulfillModal('${o.id}')" class="flex-1 py-1.5 rounded-lg bg-fyn-forest hover:bg-fyn-forest-light text-white font-bold text-[10px] flex items-center justify-center space-x-1 shadow-xs">
-                    <i data-lucide="truck" class="w-3 h-3 text-fyn-gold"></i>
-                    <span>Dispatch via Shiprocket</span>
-                  </button>
-                  <button onclick="pushOrderToShiprocketDirect('${o.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[10px] flex items-center space-x-1 shadow-xs" title="Re-sync or log order directly into Shiprocket">
-                    <i data-lucide="send" class="w-3 h-3 text-fyn-gold"></i>
-                    <span>Push to SR</span>
-                  </button>
+                <div class="flex flex-col gap-1.5">
+                  <a href="https://app.shiprocket.in/seller/orders" target="_blank" class="w-full py-1.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white font-bold text-[10px] flex items-center justify-center space-x-1 shadow-xs" title="Open Shiprocket to pay and book pickup manually">
+                    <i data-lucide="external-link" class="w-3 h-3 text-fyn-gold"></i>
+                    <span>Ship on Shiprocket (Pay & Book ↗)</span>
+                  </a>
+                  <div class="flex items-center gap-1">
+                    <button onclick="openFulfillModal('${o.id}')" class="flex-1 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 font-bold text-[10px] flex items-center justify-center space-x-1" title="Auto-assign courier from FYN Hub">
+                      <i data-lucide="truck" class="w-3 h-3 text-blue-600"></i>
+                      <span>Auto-Assign</span>
+                    </button>
+                    <button onclick="advanceStage('${o.id}', 'Shipped')" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] flex items-center space-x-1" title="Mark order as dispatched / in transit">
+                      <i data-lucide="check" class="w-3 h-3"></i>
+                      <span>Mark Shipped</span>
+                    </button>
+                  </div>
                 </div>
               ` : ''}
 
@@ -960,12 +1049,110 @@
                   Cancel
                 </button>
               ` : `
-                <span class="text-[10px] text-red-600 font-bold italic px-1">Cancelled</span>
+                <button onclick="reactivateCancelledOrder('${o.id}')" class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[11px] border border-emerald-300 shadow-xs" title="Restore order">
+                  Restore
+                </button>
               `}
             </td>
           </tr>
         `;
       }).join('');
+    }
+
+    function renderCancelledTable(orders) {
+      const tbody = document.getElementById('cancelled-table-body');
+      if (!tbody) return;
+
+      const cancelledOrders = orders.filter(o => o.status === 'Cancelled' || o.status === 'Refunded / Cancelled');
+
+      if (cancelledOrders.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-12 text-center text-gray-400">
+              <i data-lucide="check-circle-2" class="w-8 h-8 text-gray-300 mx-auto mb-2"></i>
+              No cancelled orders found. All orders are active or fulfilled.
+            </td>
+          </tr>
+        `;
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      tbody.innerHTML = cancelledOrders.map(o => {
+        const items = (o.items && Array.isArray(o.items)) ? o.items.map(i => `${i.name} (x${i.quantity || 1})`).join('<br>') : 'Standard Drop';
+        const reason = o.cancellation_reason || (o.admin_notes && o.admin_notes.includes('Cancelled') ? o.admin_notes : 'Customer request / verification not completed');
+        const isRestocked = o.admin_notes ? o.admin_notes.includes('Restocked') : true;
+
+        return `
+          <tr class="hover:bg-red-50/30 transition">
+            <td class="py-3 px-4">
+              <span class="font-mono font-bold text-red-900 block">${o.order_number}</span>
+              <span class="text-[10px] text-gray-400 font-sans">${new Date(o.updated_at || o.created_at).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+              ${o.shiprocket_order_id ? `<span class="mt-0.5 inline-block text-[9px] font-mono text-gray-500">SR: #${o.shiprocket_order_id}</span>` : ''}
+            </td>
+            <td class="py-3 px-4">
+              <p class="font-bold text-gray-900">${o.customer_name || 'Explorer'}</p>
+              <p class="text-gray-500 text-[10px]">${o.customer_phone || ''}</p>
+              <p class="text-gray-400 text-[9px] truncate max-w-[140px]">${o.customer_email || ''}</p>
+            </td>
+            <td class="py-3 px-4 text-[11px] text-gray-700 leading-relaxed">
+              ${items}
+            </td>
+            <td class="py-3 px-4 font-extrabold text-gray-900 font-mono">
+              ${formatINR(o.total_amount)}
+              <span class="block text-[9px] text-gray-400 font-normal font-sans">${o.payment_method || 'Prepaid'}</span>
+            </td>
+            <td class="py-3 px-4">
+              <span class="inline-block p-1.5 rounded-lg bg-red-50 text-red-800 border border-red-200 text-[11px] font-semibold max-w-[200px]">
+                ${reason}
+              </span>
+            </td>
+            <td class="py-3 px-4">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${isRestocked ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-700'}">
+                <i data-lucide="${isRestocked ? 'check' : 'alert-circle'}" class="w-3 h-3"></i>
+                <span>${isRestocked ? 'Restocked to Inventory' : 'Pending Restock'}</span>
+              </span>
+            </td>
+            <td class="py-3 px-4 text-right">
+              <button onclick="reactivateCancelledOrder('${o.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] inline-flex items-center space-x-1 shadow-xs transition" title="Restore this order back to active fulfillment pipeline">
+                <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+                <span>Restore Order</span>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    async function reactivateCancelledOrder(orderId) {
+      const o = allOrders.find(x => x.id === orderId);
+      if (!o) return;
+
+      const conf = confirm(`Restore Order #${o.order_number} back to active fulfillment pipeline (Stage 1: Pending Verification)?`);
+      if (!conf) return;
+
+      try {
+        o.status = 'Pending Verification';
+        o.admin_notes = `Reactivated from Cancelled History on ${new Date().toLocaleString('en-IN')}`;
+
+        if (supabaseClient) {
+          await supabaseClient.from('fyn_orders').update({
+            status: 'Pending Verification',
+            admin_notes: o.admin_notes,
+            updated_at: new Date().toISOString()
+          }).eq('id', orderId);
+        }
+
+        localStorage.setItem('fyn_admin_orders_cache', JSON.stringify(allOrders));
+        localStorage.setItem('fyn_orders_cache', JSON.stringify(allOrders));
+
+        renderAllViews();
+        alert(`✅ Order #${o.order_number} has been restored to Stage 1: Pending Verification!`);
+      } catch (err) {
+        alert("Error restoring order: " + err.message);
+      }
     }
 
     async function advanceStage(orderId, newStatus) {
@@ -1182,6 +1369,100 @@
 
     function closeDispatchModal() {
       document.getElementById('modal-fulfill-dispatch').classList.add('hidden');
+    }
+
+    // 1. Send Order to Shiprocket as "Ready to Ship" (₹0 WALLET DEDUCTION)
+    async function handleSendToShiprocketReady() {
+      const orderId = document.getElementById('dispatch-order-id').value;
+      const order = allOrders.find(x => x.id === orderId);
+      if (!order) return;
+
+      const btn = document.getElementById('btn-send-sr-ready');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = "Pushing to Shiprocket (₹0 fee)...";
+      }
+
+      try {
+        const res = await ShiprocketClient.pushOrder({ ...order, force_fresh: true });
+        if (!res.success) {
+          throw new Error(res.error || "Failed to log order into Shiprocket");
+        }
+
+        order.shiprocket_order_id = String(res.order_id);
+        order.shiprocket_shipment_id = String(res.shipment_id);
+        order.status = 'Confirmed';
+        order.payment_status = 'Paid';
+        order.admin_notes = `Pushed to Shiprocket as Ready to Ship (SR #${res.order_id}, Shipment #${res.shipment_id}). Wallet balance untouched (₹0 deducted).`;
+
+        if (supabaseClient) {
+          await supabaseClient.from('fyn_orders').update({
+            status: 'Confirmed',
+            payment_status: 'Paid',
+            shiprocket_order_id: String(res.order_id),
+            shiprocket_shipment_id: String(res.shipment_id),
+            admin_notes: order.admin_notes,
+            updated_at: new Date().toISOString()
+          }).eq('id', order.id);
+        }
+
+        localStorage.setItem('fyn_admin_orders_cache', JSON.stringify(allOrders));
+        localStorage.setItem('fyn_orders_cache', JSON.stringify(allOrders));
+
+        closeDispatchModal();
+        renderAllViews();
+
+        alert(`🎉 Order #${order.order_number} is now in Shiprocket as "Ready to Ship"!\n\n• Shiprocket Order ID: #${res.order_id}\n• Shipment ID: #${res.shipment_id}\n• Wallet Deduction: ₹0.00 (ZERO deducted from your wallet!)\n• Pipeline: Moved to Stage 2 (Packed & Ready to Ship)\n\nIt is now sitting safely in your Shiprocket dashboard with the "Ship Now" button. Whenever you are ready, click "Ship on Shiprocket ↗" to choose your courier, pay, and book pickup manually!`);
+      } catch (err) {
+        alert("Shiprocket Sync Error: " + err.message);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `<i data-lucide="package-check" class="w-3.5 h-3.5"></i><span>📦 Push to Shiprocket Ready (₹0 Wallet Deduction)</span>`;
+          if (window.lucide) lucide.createIcons();
+        }
+      }
+    }
+
+    // Quick Send to Shiprocket Ready from Stage 1 card
+    async function handleQuickSendToReady(orderId) {
+      const order = allOrders.find(x => x.id === orderId);
+      if (!order) return;
+
+      const conf = confirm(`Push Order #${order.order_number} to Shiprocket as "Ready to Ship"?\n\n• ₹0 will be deducted from your wallet.\n• Order will move to Stage 2: Packed & Ready to Ship.\n• You can review on Shiprocket and click "Ship Now" to pay & book pickup whenever you are ready.`);
+      if (!conf) return;
+
+      try {
+        const res = await ShiprocketClient.pushOrder({ ...order, force_fresh: true });
+        if (!res.success) {
+          throw new Error(res.error || "Failed to log order into Shiprocket");
+        }
+
+        order.shiprocket_order_id = String(res.order_id);
+        order.shiprocket_shipment_id = String(res.shipment_id);
+        order.status = 'Confirmed';
+        order.payment_status = 'Paid';
+        order.admin_notes = `Pushed to Shiprocket as Ready to Ship (SR #${res.order_id}, Shipment #${res.shipment_id}). Wallet balance untouched (₹0 deducted).`;
+
+        if (supabaseClient) {
+          await supabaseClient.from('fyn_orders').update({
+            status: 'Confirmed',
+            payment_status: 'Paid',
+            shiprocket_order_id: String(res.order_id),
+            shiprocket_shipment_id: String(res.shipment_id),
+            admin_notes: order.admin_notes,
+            updated_at: new Date().toISOString()
+          }).eq('id', order.id);
+        }
+
+        localStorage.setItem('fyn_admin_orders_cache', JSON.stringify(allOrders));
+        localStorage.setItem('fyn_orders_cache', JSON.stringify(allOrders));
+
+        renderAllViews();
+        alert(`🎉 Order #${order.order_number} pushed to Shiprocket!\n\nShiprocket Order ID: #${res.order_id}\nShipment ID: #${res.shipment_id}\nWallet deduction: ₹0 (No money deducted from your wallet)\n\nMoved to Stage 2: Ready to Ship.`);
+      } catch (err) {
+        alert("Shiprocket Sync Error: " + err.message);
+      }
     }
 
     async function handleFulfillDispatch(e) {
@@ -1477,16 +1758,31 @@ FYN — Find Your North Support`;
 
     function setViewMode(mode) {
       currentViewMode = mode;
+      const pCont = document.getElementById('view-pipeline-container');
+      const lCont = document.getElementById('view-list-container');
+      const cCont = document.getElementById('view-cancelled-container');
+
+      const btnP = document.getElementById('btn-view-pipeline');
+      const btnL = document.getElementById('btn-view-list');
+      const btnC = document.getElementById('btn-view-cancelled');
+
+      pCont.classList.add('hidden');
+      lCont.classList.add('hidden');
+      if (cCont) cCont.classList.add('hidden');
+
+      btnP.className = 'px-3.5 py-1.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 font-bold text-xs flex items-center space-x-1.5';
+      btnL.className = 'px-3.5 py-1.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 font-bold text-xs flex items-center space-x-1.5';
+      if (btnC) btnC.className = 'px-3.5 py-1.5 rounded-xl border border-red-200 text-red-700 hover:bg-red-50 font-bold text-xs flex items-center space-x-1.5';
+
       if (mode === 'pipeline') {
-        document.getElementById('view-pipeline-container').classList.remove('hidden');
-        document.getElementById('view-list-container').classList.add('hidden');
-        document.getElementById('btn-view-pipeline').className = 'px-3.5 py-1.5 rounded-xl bg-fyn-forest text-white font-bold text-xs flex items-center space-x-1.5 shadow-xs';
-        document.getElementById('btn-view-list').className = 'px-3.5 py-1.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 font-bold text-xs flex items-center space-x-1.5';
-      } else {
-        document.getElementById('view-pipeline-container').classList.add('hidden');
-        document.getElementById('view-list-container').classList.remove('hidden');
-        document.getElementById('btn-view-pipeline').className = 'px-3.5 py-1.5 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 font-bold text-xs flex items-center space-x-1.5';
-        document.getElementById('btn-view-list').className = 'px-3.5 py-1.5 rounded-xl bg-fyn-forest text-white font-bold text-xs flex items-center space-x-1.5 shadow-xs';
+        pCont.classList.remove('hidden');
+        btnP.className = 'px-3.5 py-1.5 rounded-xl bg-fyn-forest text-white font-bold text-xs flex items-center space-x-1.5 shadow-xs';
+      } else if (mode === 'list') {
+        lCont.classList.remove('hidden');
+        btnL.className = 'px-3.5 py-1.5 rounded-xl bg-fyn-forest text-white font-bold text-xs flex items-center space-x-1.5 shadow-xs';
+      } else if (mode === 'cancelled') {
+        if (cCont) cCont.classList.remove('hidden');
+        if (btnC) btnC.className = 'px-3.5 py-1.5 rounded-xl bg-red-600 text-white font-bold text-xs flex items-center space-x-1.5 shadow-xs';
       }
     }
 
