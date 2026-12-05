@@ -1,8 +1,10 @@
 User-agent: *
 Allow: /
 Disallow: /admin.html
+Disallow: /fulfillment.html
 Disallow: /crm.html
 Disallow: /marketing.html
+Disallow: /scratch/
 
 # Content Signals declaration for AI & Search agents
 Content-Signal: search=yes, ai-train=no

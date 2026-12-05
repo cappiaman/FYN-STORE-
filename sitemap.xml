@@ -1,62 +1,105 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://fynstore.in/</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
-  </url>
-  <url>
-    <loc>https://fynstore.in/index.html</loc>
-    <lastmod>2026-11-26</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
+    <image:image>
+      <image:loc>https://fynstore.in/brand_assets/fyn_brand_overview.jpg</image:loc>
+      <image:title>FYN Find Your North — Indian Mountain Streetwear &amp; Technical Travel Gear</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://fynstore.in/brand_assets/products/fyn_forest_hoodie.jpg</image:loc>
+      <image:title>FYN Forest Green Embroidered 480 GSM Hoodie</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://fynstore.in/brand_assets/products/fyn_expedition_backpack.jpg</image:loc>
+      <image:title>FYN Expedition Technical Backpack 35L 1000D Cordura</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://fynstore.in/brand_assets/products/fyn_sand_tee.jpg</image:loc>
+      <image:title>FYN Sand White Oversized 240 GSM Graphic Tee</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://fynstore.in/shop.html</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://fynstore.in/brand_assets/products/fyn_travel_duffel.jpg</image:loc>
+      <image:title>FYN Charcoal Black 42L Travel Duffel &amp; Toiletry Kit</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://fynstore.in/brand_assets/products/fyn_bottle_tag.jpg</image:loc>
+      <image:title>FYN Matte Forest Green Insulated Thermal Bottle 750ml &amp; Luggage Tag</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://fynstore.in/brand_assets/products/fyn_travel_umbrella.jpg</image:loc>
+      <image:title>FYN Stormproof 12-Rib Fiberglass Travel Umbrella</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://fynstore.in/brand_assets/products/fyn_classic_caps.jpg</image:loc>
+      <image:title>FYN Classic Washed Cotton Twill Cap Duo</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://fynstore.in/brand_assets/products/fyn_kraft_bag.jpg</image:loc>
+      <image:title>FYN Eco Kraft Mountain Travel Bag Set</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://fynstore.in/brand_assets/products/fyn_hoodie_detail.jpg</image:loc>
+      <image:title>FYN Heavyweight Mountain Apparel Craftsmanship</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://fynstore.in/brand_assets/products/fyn_crew_sunset.jpg</image:loc>
+      <image:title>FYN Summit Sunset 400 GSM Heavy Crewneck</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://fynstore.in/brand_assets/products/fyn_model_tee.jpg</image:loc>
+      <image:title>FYN Minimalist Compass Graphic Tee</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://fynstore.in/manifesto.html</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://fynstore.in/community.html</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
+    <priority>0.9</priority>
   </url>
   <url>
     <loc>https://fynstore.in/about.html</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://fynstore.in/contact.html</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
+    <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://fynstore.in/privacy.html</loc>
-    <lastmod>2026-11-26</lastmod>
+    <loc>https://fynstore.in/terms.html</loc>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://fynstore.in/terms.html</loc>
-    <lastmod>2026-11-26</lastmod>
+    <loc>https://fynstore.in/privacy.html</loc>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
     <loc>https://fynstore.in/llms.txt</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-05</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
